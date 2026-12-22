@@ -1,0 +1,152 @@
+import mysql, { Pool, RowDataPacket } from 'mysql2/promise';
+import { cfg } from './config';
+
+const g = globalThis as unknown as { __brpPool?: Pool; __brpSchema?: Promise<void> };
+
+/** Jei DB pasiektas jungčių limitas, palaukia ir bando dar kartą. */
+async function retry<R>(fn: () => Promise<R>): Promise<R> {
+  for (let i = 0; ; i++) {
+    try {
+      return await fn();
+    } catch (e: any) {
+      const busy = e?.code === 'ER_TOO_MANY_USER_CONNECTIONS' || e?.code === 'ER_CON_COUNT_ERROR';
+      if (!busy || i >= 6) throw e;
+      await new Promise((r) => setTimeout(r, 150 * (i + 1) + Math.random() * 200));
+    }
+  }
+}
+
+export function pool(): Pool {
+  if (!g.__brpPool) {
+    g.__brpPool = mysql.createPool({
+      host: cfg.db.host,
+      port: cfg.db.port,
+      user: cfg.db.user,
+      password: cfg.db.password,
+      database: cfg.db.database,
+      ssl: cfg.db.ssl ? { rejectUnauthorized: false } : undefined,
+      connectionLimit: 1, // serverless: viena jungtis vienai instancijai
+      maxIdle: 0,
+      idleTimeout: 5000,
+      waitForConnections: true,
+      enableKeepAlive: true,
+      charset: 'utf8mb4',
+      supportBigNumbers: true,
+      bigNumberStrings: true,
+      connectTimeout: 10000,
+    });
+    const p = g.__brpPool as any;
+    for (const name of ['query', 'getConnection']) {
+      const orig = p[name].bind(p);
+      p[name] = (...args: unknown[]) => retry(() => orig(...args));
+    }
+  }
+  return g.__brpPool;
+}
+
+export async function query<T = RowDataPacket>(sql: string, params: unknown[] = []): Promise<T[]> {
+  await ensureSchema();
+  const [rows] = await pool().query(sql, params);
+  return rows as T[];
+}
+
+/** Sukuria svetainės / susiejimo lenteles, jei jų dar nėra. */
+export function ensureSchema(): Promise<void> {
+  if (!g.__brpSchema) {
+    g.__brpSchema = (async () => {
+      const p = pool();
+      await p.query(
+        `CREATE TABLE IF NOT EXISTS \`${cfg.t.webUsers}\` (
+          discord_id  VARCHAR(32) NOT NULL,
+          username    VARCHAR(64) DEFAULT NULL,
+          global_name VARCHAR(64) DEFAULT NULL,
+          avatar      VARCHAR(64) DEFAULT NULL,
+          role        ENUM('user','admin') NOT NULL DEFAULT 'user',
+          created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          last_login  DATETIME DEFAULT NULL,
+          PRIMARY KEY (discord_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+      );
+      await p.query(
+        `CREATE TABLE IF NOT EXISTS \`${cfg.t.links}\` (
+          license      VARCHAR(64) NOT NULL,
+          discord_id   VARCHAR(32) NOT NULL,
+          discord_name VARCHAR(64) DEFAULT NULL,
+          linked_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (license),
+          KEY idx_discord_id (discord_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+      );
+      const tables = [
+        `CREATE TABLE IF NOT EXISTS balticrp_shop_categories (
+          id INT NOT NULL AUTO_INCREMENT, slug VARCHAR(48) NOT NULL, name VARCHAR(80) NOT NULL,
+          description VARCHAR(200) DEFAULT NULL, icon VARCHAR(32) NOT NULL DEFAULT 'import',
+          sort INT NOT NULL DEFAULT 0, enabled TINYINT(1) NOT NULL DEFAULT 1,
+          PRIMARY KEY (id), UNIQUE KEY uq_slug (slug)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+        `CREATE TABLE IF NOT EXISTS balticrp_shop_products (
+          id INT NOT NULL AUTO_INCREMENT, category_id INT NOT NULL, name VARCHAR(100) NOT NULL,
+          description VARCHAR(300) DEFAULT NULL, image_url VARCHAR(500) DEFAULT NULL,
+          price INT NOT NULL DEFAULT 0, type ENUM('vehicle','manual') NOT NULL DEFAULT 'manual',
+          model VARCHAR(60) DEFAULT NULL, sold INT NOT NULL DEFAULT 0, sort INT NOT NULL DEFAULT 0,
+          enabled TINYINT(1) NOT NULL DEFAULT 1, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (id), KEY idx_cat (category_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+        `CREATE TABLE IF NOT EXISTS balticrp_vip_plans (
+          id INT NOT NULL AUTO_INCREMENT, name VARCHAR(60) NOT NULL, tier VARCHAR(20) NOT NULL,
+          price INT NOT NULL DEFAULT 0, days INT NOT NULL DEFAULT 30, perks TEXT DEFAULT NULL,
+          popular TINYINT(1) NOT NULL DEFAULT 0, accent VARCHAR(12) NOT NULL DEFAULT '#2eeb5c',
+          sort INT NOT NULL DEFAULT 0, enabled TINYINT(1) NOT NULL DEFAULT 1,
+          PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+        `CREATE TABLE IF NOT EXISTS balticrp_credit_packages (
+          id INT NOT NULL AUTO_INCREMENT, credits INT NOT NULL, price_eur DECIMAL(8,2) NOT NULL DEFAULT 0,
+          bonus INT NOT NULL DEFAULT 0, popular TINYINT(1) NOT NULL DEFAULT 0,
+          sort INT NOT NULL DEFAULT 0, enabled TINYINT(1) NOT NULL DEFAULT 1,
+          PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+        `CREATE TABLE IF NOT EXISTS balticrp_payment_codes (
+          code VARCHAR(16) NOT NULL, discord_id VARCHAR(32) NOT NULL, identifier VARCHAR(80) NOT NULL,
+          char_name VARCHAR(80) DEFAULT NULL, credits INT NOT NULL, bonus INT NOT NULL DEFAULT 0,
+          price_eur DECIMAL(8,2) NOT NULL DEFAULT 0,
+          status ENUM('pending','paid','cancelled') NOT NULL DEFAULT 'pending',
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, paid_at DATETIME DEFAULT NULL,
+          handled_by VARCHAR(32) DEFAULT NULL,
+          PRIMARY KEY (code), KEY idx_status (status), KEY idx_discord (discord_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+        `CREATE TABLE IF NOT EXISTS balticrp_orders (
+          id INT NOT NULL AUTO_INCREMENT, discord_id VARCHAR(32) NOT NULL, identifier VARCHAR(80) NOT NULL,
+          char_name VARCHAR(80) DEFAULT NULL, total INT NOT NULL DEFAULT 0,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (id), KEY idx_ident (identifier)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+        `CREATE TABLE IF NOT EXISTS balticrp_order_items (
+          id INT NOT NULL AUTO_INCREMENT, order_id INT NOT NULL, product_id INT DEFAULT NULL,
+          name VARCHAR(100) NOT NULL, kind VARCHAR(16) NOT NULL DEFAULT 'manual', qty INT NOT NULL DEFAULT 1,
+          price INT NOT NULL DEFAULT 0, status ENUM('delivered','pending') NOT NULL DEFAULT 'delivered',
+          info VARCHAR(255) DEFAULT NULL,
+          PRIMARY KEY (id), KEY idx_order (order_id), KEY idx_status (status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+        `CREATE TABLE IF NOT EXISTS balticrp_news (
+          id INT NOT NULL AUTO_INCREMENT, title VARCHAR(120) NOT NULL, body TEXT DEFAULT NULL,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+        `CREATE TABLE IF NOT EXISTS balticrp_images (
+          id INT NOT NULL AUTO_INCREMENT, mime VARCHAR(32) NOT NULL, data MEDIUMBLOB NOT NULL,
+          PRIMARY KEY (id)) ENGINE=InnoDB`,
+      ];
+      for (const sql of tables) await p.query(sql);
+      const [ic] = await p.query(`SHOW COLUMNS FROM balticrp_shop_categories LIKE 'image_url'`);
+      if (!(ic as unknown[]).length) await p.query(`ALTER TABLE balticrp_shop_categories ADD COLUMN image_url VARCHAR(500) DEFAULT NULL`);
+      const [pc] = await p.query(`SHOW COLUMNS FROM balticrp_shop_products`);
+      const pcols = new Map((pc as { Field: string; Type: string }[]).map((c) => [c.Field, c.Type]));
+      if (!pcols.has('images')) await p.query(`ALTER TABLE balticrp_shop_products ADD COLUMN images TEXT DEFAULT NULL`);
+      if (!pcols.has('video_url')) await p.query(`ALTER TABLE balticrp_shop_products ADD COLUMN video_url VARCHAR(500) DEFAULT NULL`);
+      if (String(pcols.get('description')).startsWith('varchar')) await p.query(`ALTER TABLE balticrp_shop_products MODIFY description TEXT DEFAULT NULL`);
+      // senesnėse versijose trūkstami stulpeliai
+      const [cols] = await p.query(
+        `SELECT COLUMN_NAME AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,
+        [cfg.t.webUsers]
+      );
+      const have = new Set((cols as { n: string }[]).map((c) => c.n));
+      if (!have.has('link_fails')) await p.query(`ALTER TABLE \`${cfg.t.webUsers}\` ADD COLUMN link_fails INT NOT NULL DEFAULT 0`);
+      if (!have.has('link_fail_at')) await p.query(`ALTER TABLE \`${cfg.t.webUsers}\` ADD COLUMN link_fail_at DATETIME DEFAULT NULL`);
+    })().catch((e) => {
+      g.__brpSchema = undefined;
+      throw e;
+    });
+  }
+  return g.__brpSchema;
+}
