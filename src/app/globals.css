@@ -527,3 +527,38 @@ h4 span.emoji.ibox{width:26px;height:26px;border-radius:7px}
 .an-btns{display:flex;gap:10px;margin-top:16px}
 .an-h{margin-top:28px}
 .alert.an-ok{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.35)}
+
+/* ===== monitoringas ===== */
+.pf-content:has(.mon){max-width:none}
+.mon{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;align-items:start}
+.mon-list{padding:10px;display:flex;flex-direction:column;gap:4px}
+.mon-list h4{margin:10px 6px 4px;font-size:12px;color:var(--mut)}
+.mon-p{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;background:none;border:1px solid transparent;border-radius:8px;color:var(--txt);text-align:left;cursor:pointer;font:inherit}
+.mon-p:hover{background:#171a1f}
+.mon-p.on{background:#171a1f;border-color:var(--g)}
+.mon-p>span:last-child{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.mon-p b,.mon-p small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mon-p small{color:var(--mut)}
+.mon-shield{display:inline-grid;place-items:center;width:20px;flex:none}
+.mon-shield svg{fill:currentColor;fill-opacity:.35}
+.mon-shield.blue{color:#3b82f6}
+.mon-shield.gold,.mon-p.gold b{color:var(--gold)}
+.mon-stage{display:flex;flex-direction:column;gap:8px;min-width:0;background:var(--bg)}
+.mon-stage:fullscreen{padding:10px}
+.mon-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mon-bar span{margin-right:auto;color:var(--mut)}
+.mon-grid{display:flex;flex-wrap:wrap;gap:8px;height:calc(100vh - 210px);min-height:360px}
+.mon-stage:fullscreen .mon-grid{height:auto;flex:1}
+.mon-tile{flex:1 1 calc(50% - 8px);display:flex;flex-direction:column;min-width:0;min-height:0;padding:8px;gap:6px}
+.mon-grid.n1 .mon-tile{flex-basis:100%}
+.mon-grid.n5 .mon-tile,.mon-grid.n6 .mon-tile{flex-basis:calc(33.333% - 8px)}
+.mon-head{display:flex;align-items:center;gap:8px}
+.mon-head b{margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mon-tile .live{flex:1;display:flex;flex-direction:column;min-height:0;margin:0}
+.mon-tile .live video{flex:1;min-height:0;height:0;aspect-ratio:auto;object-fit:contain}
+.mon-info{max-height:45%;overflow:auto}
+@media(max-width:900px){
+  .mon{grid-template-columns:1fr}
+  .mon-grid{height:auto}
+  .mon-grid .mon-tile,.mon-grid.n1 .mon-tile,.mon-grid.n5 .mon-tile,.mon-grid.n6 .mon-tile{flex-basis:100%;height:300px;flex-grow:0}
+}

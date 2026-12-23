@@ -3,7 +3,7 @@ import { GameBridge } from '@/components/GameBridge';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'BalticRP.lt | Panelis',
+  title: 'Baltic Roleplay',
   description: 'Baltic Roleplay žaidėjo panelis: personažai, transportas, parduotuvė ir VIP.',
 };
 

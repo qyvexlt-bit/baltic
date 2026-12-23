@@ -5,7 +5,7 @@ const call = (body: object) =>
   fetch('/api/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true })
     .then((r) => { if (!r.ok) throw new Error(); return r.json(); });
 
-function Player({ license }: { license: string }) {
+export function Player({ license }: { license: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const [msg, setMsg] = useState('Jungiamasi…');
   useEffect(() => {
@@ -46,15 +46,5 @@ function Player({ license }: { license: string }) {
       <video ref={video} autoPlay muted playsInline controls />
       <small>{msg}</small>
     </div>
-  );
-}
-
-export function LiveView({ license }: { license: string }) {
-  const [on, setOn] = useState(false);
-  return (
-    <>
-      <button type="button" className="btn btn-primary btn-sm" onClick={() => setOn(!on)}>{on ? 'Baigti stebėjimą' : 'Stebėti ekraną'}</button>
-      {on && <Player license={license} />}
-    </>
   );
 }

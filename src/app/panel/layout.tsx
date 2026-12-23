@@ -71,7 +71,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       <Link href="/panel" className="pf-logo">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo-sm.png" alt="" height={28} />
-        <span className="pf-txt"><b>Baltic</b> Panelis</span>
+        <span className="pf-txt"><b>Baltic</b> Roleplay</span>
       </Link>
       {a && (
         <details className="pf-user">
