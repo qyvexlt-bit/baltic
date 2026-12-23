@@ -1,0 +1,24 @@
+import { query } from './db';
+
+export type Form = { id: number; slug: string; title: string; description: string; banner: string; questions: string; is_open: number };
+export const BANNER = '/anketos/banner.jpg';
+export const lines = (s: string) => s.split('\n').map((q) => q.trim()).filter(Boolean);
+
+let ready: Promise<void> | null = null;
+export function ensureForms() {
+  return (ready ??= (async () => {
+    await query(`CREATE TABLE IF NOT EXISTS balticrp_forms (id INT AUTO_INCREMENT PRIMARY KEY, slug VARCHAR(32) UNIQUE, title VARCHAR(80) NOT NULL,
+      description VARCHAR(300) NOT NULL, banner VARCHAR(200) NOT NULL, questions TEXT NOT NULL, is_open TINYINT NOT NULL DEFAULT 1) CHARSET=utf8mb4`);
+    await query(`CREATE TABLE IF NOT EXISTS balticrp_applications (id INT AUTO_INCREMENT PRIMARY KEY, form_id INT NOT NULL, discord_id VARCHAR(32) NOT NULL,
+      name VARCHAR(80) NOT NULL, answers TEXT NOT NULL, status ENUM('pending','accepted','rejected') NOT NULL DEFAULT 'pending',
+      notified TINYINT NOT NULL DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, KEY (form_id), KEY (discord_id)) CHARSET=utf8mb4`);
+    const q = ['Vardas, pavardė ir amžius (IC)', 'Kiek tau metų (OOC)?', 'Kokią RP patirtį turi?', 'Kodėl nori šios pozicijos?', 'Kiek valandų per savaitę gali skirti?'].join('\n');
+    for (const [slug, title, desc] of [
+      ['gauja', 'Gaujos bosas', 'Vadovauk gaujai ir kurk istorijas gatvėse.'],
+      ['pd', 'PD generalinis', 'Vadovauk policijos departamentui.'],
+      ['mechanikai', 'Mechanikų bosas', 'Valdyk autoservisą ir jo komandą.'],
+      ['medikai', 'Medikų bosas', 'Vadovauk medikų tarnybai.'],
+    ]) await query(`INSERT IGNORE INTO balticrp_forms (slug,title,description,banner,questions) VALUES (?,?,?,?,?)`, [slug, title, desc, BANNER, q]);
+  })().catch((e) => { ready = null; throw e; }));
+}
