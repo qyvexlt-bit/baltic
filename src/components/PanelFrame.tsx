@@ -1,6 +1,15 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import Link from 'next/link';
+import { Icon } from './Icon';
+
+const TABS = [
+  { href: '/panel', label: 'Apžvalga', icon: 'team' },
+  { href: '/panel/vehicles', label: 'Garažas', icon: 'import' },
+  { href: '/panel/shop', label: 'Parduotuvė', icon: 'ticket' },
+  { href: '/panel/anketos', label: 'Anketos', icon: 'report' },
+];
 
 export function PanelFrame({ sidebar, actions, children }: { sidebar: React.ReactNode; actions: React.ReactNode; children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -39,6 +48,14 @@ export function PanelFrame({ sidebar, actions, children }: { sidebar: React.Reac
           {actions}
         </header>
         <div className="pf-content">{children}</div>
+        <nav className="tabbar">
+          {TABS.map((t) => (
+            <Link key={t.href} href={t.href} className={(t.href === '/panel' ? path === t.href : path.startsWith(t.href)) ? 'on' : ''}>
+              <Icon name={t.icon} size={20} />{t.label}
+            </Link>
+          ))}
+          <button type="button" onClick={() => setOpen(true)}><Icon name="moreinfo" size={20} />Meniu</button>
+        </nav>
       </div>
     </div>
   );

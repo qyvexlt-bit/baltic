@@ -16,6 +16,7 @@ export const cfg = {
   adminIds: env('ADMIN_DISCORD_IDS').split(',').map((s) => s.trim()).filter(Boolean),
   explorer: env('DB_EXPLORER', 'true') !== 'false',
   fivemServer: env('FIVEM_SERVER'),            // pvz. 123.45.67.89:30120 (neprivaloma, rodo žaidėjų skaičių)
+  fivemConnect: (env('FIVEM_CONNECT') || 'cfx.re/join/gaq4o9z').replace(/^https?:\/\//, '').replace(/\/+$/, ''), // F8 „connect“ ir mygtukas
   plateFormat: env('PLATE_FORMAT', 'ND####XX'), // # = skaičius, X = raidė
   db: {
     host: env('DB_HOST', '127.0.0.1'),

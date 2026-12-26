@@ -6,6 +6,7 @@ import { vehicleImages } from '@/lib/shop';
 import { fmtDay, money, playtimeText } from '@/lib/format';
 import { VehicleCard } from '@/components/VehicleCard';
 import { Emoji } from '@/components/Emoji';
+import { cfg } from '@/lib/config';
 
 export default async function Overview() {
   const p = await getPanel();
@@ -20,6 +21,21 @@ export default async function Overview() {
 
   return (
     <div className="ov">
+      <div className="card welcome">
+        <div><h1>Sveikas, {c.firstname}!</h1><p className="muted">Štai kas vyksta su tavo personažu.</p></div>
+        <div className="cta">
+          {cfg.fivemConnect && <a className="btn btn-primary web-only" href={`fivem://connect/${cfg.fivemConnect}`}>▷ Jungtis į serverį</a>}
+          <a className="btn btn-ghost web-only" href={cfg.invite} target="_blank" rel="noreferrer">Discord</a>
+        </div>
+      </div>
+
+      <div className="quick">
+        <Link className="card" href="/panel/shop"><Emoji name="ticket" size={36} />Parduotuvė</Link>
+        <Link className="card" href="/panel/vip"><Emoji name="vip" size={36} />VIP planai</Link>
+        <Link className="card" href="/panel/topup"><Emoji name="compensation" size={36} />Papildyti</Link>
+        <Link className="card" href="/panel/anketos"><Emoji name="report" size={36} />Anketos</Link>
+      </div>
+
       <div className="card hero-card">
         <div className="hc-top">
           <div className="hc-ava">{(c.firstname[0] || '?') + (c.lastname[0] || '')}</div>
@@ -54,7 +70,7 @@ export default async function Overview() {
       <div className="tiles3">
         <div className="card mini"><small>Grynieji</small><b>{money(c.cash)}</b></div>
         <div className="card mini"><small>Bankas</small><b>{money(c.bank)}</b></div>
-        <div className="card mini"><small>Pražaista laiko</small><b>{playtimeText(c.playtime).split(' ').slice(0, 2).join(' ')}</b></div>
+        <div className="card mini"><small>Transporto priemonės</small><b>{c.vehicles.length}</b></div>
       </div>
 
       <div className="card pad2">

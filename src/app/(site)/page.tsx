@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation';
 import { cfg } from '@/lib/config';
 import { getSession } from '@/lib/session';
 import { Emoji } from '@/components/Emoji';
+import { CopyConnect } from '@/components/CopyConnect';
+import { getOnline } from '@/lib/online';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,23 +18,39 @@ export default async function Home({ searchParams }: { searchParams: { error?: s
   if (s && !searchParams.error) redirect('/panel');
   const err = searchParams.error ? ERRORS[searchParams.error] : null;
 
+  const online = await getOnline();
+  const connect = cfg.fivemConnect;
+  const percent = online?.max ? Math.min(100, (online.players / online.max) * 100) : 0;
+
   return (
     <>
       <section className="hero">
         <div className="container hero-in">
           <div className="hero-text">
-            <span className="pill"><span className="dot" /> {cfg.serverName} žaidėjo panelis</span>
-            <h1>Tavo personažai.<br /><em>Tavo garažas.</em><br />Tavo parduotuvė.</h1>
-            <p>Prisijunk su Discord: matyk savo pinigus, transportą, perk automobilius ir VIP už kreditus.</p>
+            <h1>Tavo gyvenimas<br />prasideda Baltic.</h1>
+            <p>Prisijunk prie {cfg.serverName} – lietuviškos FiveM roleplay bendruomenės. O čia valdyk savo personažus, garažą ir pirkinius.</p>
             {err && <div className="alert bad">{err}</div>}
             <div className="cta">
-              <a className="btn btn-primary btn-lg" href="/api/auth/login"><Emoji name="team" size={22} /> Prisijungti su Discord</a>
+              {connect && <a className="btn btn-primary btn-lg" href={`fivem://connect/${connect}`}>▷ Jungtis į serverį</a>}
+              <a className={`btn btn-lg ${connect ? 'btn-ghost' : 'btn-primary'}`} href="/api/auth/login">Prisijungti su Discord</a>
               <a className="btn btn-ghost btn-lg" href={cfg.invite} target="_blank" rel="noreferrer">Discord serveris</a>
             </div>
+            {connect && <CopyConnect address={connect} />}
+            <a className="newbie" href="#pradeti">Naujas? Kaip pradėti</a>
           </div>
-          <div className="hero-art">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="BalticRP" />
+          <div className="shot-wrap">
+            <div className="shot" role="img" aria-label={`${cfg.serverName} miestas`} />
+            <div className="live-card">
+              {online ? (
+                <>
+                  <small>Žaidėjai mieste dabar</small>
+                  <b>{online.players}</b>{online.max > 0 && <span> / {online.max}</span>}
+                  <div className="meter"><i style={{ width: `${percent}%` }} /></div>
+                </>
+              ) : (
+                <><small>{cfg.serverName}</small><b>More than a game</b></>
+              )}
+            </div>
           </div>
         </div>
       </section>
@@ -46,12 +64,21 @@ export default async function Home({ searchParams }: { searchParams: { error?: s
         </div>
       </section>
 
-      <section className="container section">
+      <section className="container section" id="pradeti">
         <h2 className="h2">Kaip pradėti?</h2>
         <div className="grid g3">
           <div className="card step"><i>1</i><h3>Prisijunk į serverį</h3><p>Žaidime ekrane pamatysi savo kodą.</p></div>
           <div className="card step"><i>2</i><h3>Prisijunk čia su Discord</h3><p>Paspausk mygtuką viršuje.</p></div>
           <div className="card step"><i>3</i><h3>Įvesk kodą</h3><p>Paskyros susiejamos ir panelis paruoštas.</p></div>
+        </div>
+      </section>
+
+      <section className="container section">
+        <div className="card join">
+          <div><h2 className="h2">Pasiruošęs?</h2><p className="muted">Užsuk į Discord – ten naujienos, anketos ir pagalba.</p></div>
+          <div className="cta">
+            <a className="btn btn-primary btn-lg" href={cfg.invite} target="_blank" rel="noreferrer">Prisijungti į Discord</a>
+          </div>
         </div>
       </section>
     </>
