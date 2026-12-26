@@ -15,20 +15,9 @@ export async function GET(req: NextRequest) {
   if (url.searchParams.get('error')) return back('error=denied');
   if (!code || !state || !saved || state !== saved) return back('error=state');
 
-  let user;
   try {
-    user = await fetchDiscordUser(code);
-  } catch (e) {
-    console.error('Discord klaida:', e);
-    return back('error=discord');
-  }
-  try {
+    const user = await fetchDiscordUser(code);
     await upsertUser(user);
-  } catch (e) {
-    console.error('DB klaida:', e);
-    return back('error=db');
-  }
-  try {
     const token = await signSession(user.id);
     const res = NextResponse.redirect(`${cfg.siteUrl}/panel`);
     res.cookies.set(SESSION_COOKIE, token, {
@@ -37,7 +26,7 @@ export async function GET(req: NextRequest) {
     res.cookies.delete(STATE_COOKIE);
     return res;
   } catch (e) {
-    console.error('Sesijos klaida:', e);
-    return back('error=session');
+    console.error('OAuth klaida:', e);
+    return back('error=login');
   }
 }

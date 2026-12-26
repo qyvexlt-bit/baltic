@@ -69,7 +69,9 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const sidebar = (
     <>
       <Link href="/panel" className="pf-logo">
-        <span className="pf-txt"><b>Story</b>X</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo-sm.png" alt="" height={28} />
+        <span className="pf-txt"><b>Baltic</b> Roleplay</span>
       </Link>
       {a && (
         <details className="pf-user">
@@ -106,7 +108,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <Suspense fallback={null}><Online /></Suspense>
         <CartBadge />
         <Link href="/panel/topup" className="chip chip-btn">Papildyti</Link>
-        <span className="chip chip-credits">{p.credits.toLocaleString('lt-LT')} kr.</span>
+        <span className="chip chip-credits"><img src="/logo-sm.png" alt="" className="kr" /> {p.credits.toLocaleString('lt-LT')} kr.</span>
       </div>
     </>
   );

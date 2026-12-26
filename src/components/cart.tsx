@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { doCheckout } from '@/app/panel/actions';
 import { CarImg } from '@/components/CarImg';
 
-const KEY = 'sx_cart';
+const KEY = 'brp_cart';
 type CartMap = Record<string, number>;
 
 function read(): CartMap {
@@ -13,16 +13,16 @@ function read(): CartMap {
 }
 function write(c: CartMap) {
   try { localStorage.setItem(KEY, JSON.stringify(c)); } catch {}
-  window.dispatchEvent(new Event('sx-cart'));
+  window.dispatchEvent(new Event('brp-cart'));
 }
 function useCart(): CartMap {
   const [cart, setCart] = useState<CartMap>({});
   useEffect(() => {
     const sync = () => setCart(read());
     sync();
-    window.addEventListener('sx-cart', sync);
+    window.addEventListener('brp-cart', sync);
     window.addEventListener('storage', sync);
-    return () => { window.removeEventListener('sx-cart', sync); window.removeEventListener('storage', sync); };
+    return () => { window.removeEventListener('brp-cart', sync); window.removeEventListener('storage', sync); };
   }, []);
   return cart;
 }
