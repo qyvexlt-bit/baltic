@@ -4,6 +4,7 @@ import { CartView } from '@/components/cart';
 export default async function CartPage() {
   const p = await getPanel();
   if (!p.active) return null;
+  if (!p.active) return null;
   return (
     <>
       <h1 className="ph">Krepšelis</h1>

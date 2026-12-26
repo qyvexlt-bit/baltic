@@ -5,6 +5,7 @@ import { getOnline } from '@/lib/online';
 import { avatarUrl } from '@/lib/discord';
 import { PanelFrame } from '@/components/PanelFrame';
 import { SideNav, type NavSection } from '@/components/SideNav';
+import { NoDataGate } from '@/components/NoDataGate';
 import { Crumb } from '@/components/Crumb';
 import { CartBadge } from '@/components/cart';
 import { setCharacter } from './actions';
@@ -73,7 +74,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <img src="/logo-sm.png" alt="" height={28} />
         <span className="pf-txt"><b>Baltic</b> Roleplay</span>
       </Link>
-      {a && (
+      {a ? (
         <details className="pf-user">
           <summary>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -96,6 +97,14 @@ export default async function PanelLayout({ children }: { children: React.ReactN
             </div>
           )}
         </details>
+      ) : (
+        <div className="pf-user">
+          <div className="pf-nochar">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="avatar" src={avatarUrl(p.user.discordId, p.user.avatar, 64)} alt="" width={36} height={36} />
+            <span className="pf-txt"><b>{p.user.globalName || p.user.username}</b><small>{isAdmin ? 'Admin' : 'Žaidėjas'}</small></span>
+          </div>
+        </div>
       )}
       <SideNav sections={sections} />
     </>
@@ -115,12 +124,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
 
   return (
     <PanelFrame sidebar={sidebar} actions={actions}>
-      {a ? children : (
-        <div className="card empty">
-          <h3>Personažų nerasta</h3>
-          <p className="muted">Paskyra susieta, bet serveryje dar nesukūrei personažo.</p>
-        </div>
-      )}
+      <NoDataGate hasData={!!a}>{children}</NoDataGate>
     </PanelFrame>
   );
 }

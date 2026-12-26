@@ -67,9 +67,9 @@ export default async function Home({ searchParams }: { searchParams: { error?: s
       <section className="container section" id="pradeti">
         <h2 className="h2">Kaip pradėti?</h2>
         <div className="grid g3">
-          <div className="card step"><i>1</i><h3>Prisijunk į serverį</h3><p>Žaidime ekrane pamatysi savo kodą.</p></div>
+          <div className="card step"><i>1</i><h3>Prisijunk į serverį</h3><p>Prieš jungdamasis įsijunk Discord programą.</p></div>
           <div className="card step"><i>2</i><h3>Prisijunk čia su Discord</h3><p>Paspausk mygtuką viršuje.</p></div>
-          <div className="card step"><i>3</i><h3>Įvesk kodą</h3><p>Paskyros susiejamos ir panelis paruoštas.</p></div>
+          <div className="card step"><i>3</i><h3>Viskas paruošta</h3><p>Paskyros susiejamos automatiškai, kodų nereikia.</p></div>
         </div>
       </section>
 

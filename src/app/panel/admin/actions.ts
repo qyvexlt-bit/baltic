@@ -1,6 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { cfg } from '@/lib/config';
+import { cfg, OWNER_IDS } from '@/lib/config';
 import { query, pool, ensureSchema } from '@/lib/db';
 import { requirePanelAdmin } from '@/lib/panel';
 import { ENTITIES, type Entity, type Field } from '@/lib/entities';
@@ -207,6 +207,7 @@ export async function setRole(formData: FormData) {
   const id = String(formData.get('discord_id') || '').trim();
   const role = formData.get('role') === 'admin' ? 'admin' : 'user';
   if (!/^\d{5,25}$/.test(id)) return;
+  if (role === 'user' && OWNER_IDS.includes(id)) return;
   if (role === 'user' && id === me.user.discordId) {
     const c = await query<{ c: string }>(`SELECT COUNT(*) c FROM \`${cfg.t.webUsers}\` WHERE role = 'admin'`);
     if (Number(c[0].c) <= 1) return;

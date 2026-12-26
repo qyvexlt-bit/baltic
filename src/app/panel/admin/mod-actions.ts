@@ -68,3 +68,75 @@ export async function changePlate(fd: FormData) {
   revalidatePath('/panel', 'layout');
   back(result);
 }
+
+const licenseOf = (fd: FormData) => {
+  const l = text(fd, 'license');
+  return /^[A-Za-z0-9]{8,64}$/.test(l) ? l : null;
+};
+
+export async function setLink(fd: FormData) {
+  await requirePanelAdmin();
+  const license = licenseOf(fd);
+  const id = text(fd, 'discord_id');
+  if (!license) return;
+  if (!/^\d{15,22}$/.test(id)) redirect(`/panel/admin/players/${license}?m=badid`);
+  await query(`DELETE FROM \`${cfg.t.links}\` WHERE license = ?`, [`license:${license}`]);
+  await query(
+    `INSERT INTO \`${cfg.t.links}\` (license, discord_id, discord_name)
+     VALUES (?, ?, (SELECT COALESCE(global_name, username) FROM \`${cfg.t.webUsers}\` WHERE discord_id = ?))
+     ON DUPLICATE KEY UPDATE discord_id = VALUES(discord_id), discord_name = VALUES(discord_name), linked_at = NOW()`,
+    [license, id, id]);
+  revalidatePath('/panel', 'layout');
+  redirect(`/panel/admin/players/${license}?m=linked`);
+}
+
+export async function removeLink(fd: FormData) {
+  await requirePanelAdmin();
+  const license = licenseOf(fd);
+  if (!license) return;
+  await query(`DELETE FROM \`${cfg.t.links}\` WHERE license IN (?, ?)`, [license, `license:${license}`]);
+  revalidatePath('/panel', 'layout');
+  redirect(`/panel/admin/players/${license}?m=unlinked`);
+}
+
+/** Personažo duomenų keitimas. Žaidėjas turi būti atsijungęs, kitaip ESX perrašys pakeitimus. */
+export async function editCharacter(fd: FormData) {
+  await requirePanelAdmin();
+  const license = licenseOf(fd);
+  const identifier = text(fd, 'identifier');
+  if (!license || identifier.split(':').pop() !== license) return;
+  const back = (m: string): never => redirect(`/panel/admin/players/${license}?m=${m}`);
+
+  const firstname = text(fd, 'firstname').slice(0, 30);
+  const lastname = text(fd, 'lastname').slice(0, 30);
+  const job = text(fd, 'job');
+  const grade = Number(text(fd, 'grade'));
+  const group = text(fd, 'group');
+  const cash = Number(text(fd, 'cash'));
+  const bank = Number(text(fd, 'bank'));
+  const money = (n: number) => Number.isInteger(n) && n >= 0 && n <= 2_000_000_000;
+  if (!firstname || !lastname || !/^[A-Za-z0-9_]{1,30}$/.test(group) || !Number.isInteger(grade) || !money(cash) || !money(bank)) back('invalid');
+
+  await ensureMod();
+  const online = await query(
+    `SELECT 1 FROM balticrp_online WHERE license IN (?, ?) AND seen > NOW() - INTERVAL 2 MINUTE`,
+    [license, `license:${license}`]);
+  if (online.length) back('online');
+
+  const found = await query(`SELECT 1 FROM \`${cfg.t.jobGrades}\` WHERE job_name = ? AND grade = ?`, [job, grade]);
+  if (!found.length) back('job');
+
+  const rows = await query<{ accounts: string | null }>(`SELECT accounts FROM \`${cfg.t.users}\` WHERE identifier = ?`, [identifier]);
+  if (!rows[0]) back('invalid');
+  let accounts: Record<string, number> = {};
+  try {
+    accounts = JSON.parse(rows[0].accounts || '{}');
+  } catch {
+    back('invalid'); // sugadintų duomenų neperrašom
+  }
+  await query(
+    `UPDATE \`${cfg.t.users}\` SET firstname = ?, lastname = ?, job = ?, job_grade = ?, \`group\` = ?, accounts = ? WHERE identifier = ?`,
+    [firstname, lastname, job, grade, group, JSON.stringify({ ...accounts, money: cash, bank }), identifier]);
+  revalidatePath('/panel', 'layout');
+  back('saved');
+}

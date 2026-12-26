@@ -24,8 +24,9 @@ npm run dev
 ```
 
 ## Kaip veikia susiejimas
-FiveM skriptas žaidime parodo kodą `BALTICxx` → žaidėjas atidaro svetainę, prisijungia su Discord ir
-įveda kodą (`/link`) → svetainė įrašo `balticrp_discord_links` (license ↔ Discord ID). Discord'e nieko rašyti nereikia.
+Automatiškai: FiveM skriptas `balticrp_discordlink` 2.0 prisijungiant įrašo license ↔ Discord ID į `balticrp_discord_links`.
+Žaidėjui reikia tik įjungtos Discord programos. Jei FiveM paskyra nerandama, panelė rodo „Duomenys neužsikrovė“.
+Adminas gali susieti / atsieti ranka: Admin → Žaidėjai → žaidėjas. Ten pat keičiami personažo duomenys.
 
 ## Panelė
 Apžvalga, Statistika, Transportas, Parduotuvė, VIP planai, Papildymas, Pirkimai. Kreditai ir VIP naudoja

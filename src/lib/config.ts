@@ -5,6 +5,9 @@ function ident(name: string): string {
 
 const env = (k: string, d = '') => (process.env[k] ?? d).trim();
 
+/** Savininkai: visada pilnos admin teisės, jų nuimti negalima. */
+export const OWNER_IDS = ['584579209880403978'];
+
 export const cfg = {
   siteUrl: env('SITE_URL', 'http://localhost:3000').replace(/\/+$/, ''),
   serverName: env('SERVER_NAME', 'Baltic Roleplay'),
@@ -13,7 +16,7 @@ export const cfg = {
   sessionSecret: env('SESSION_SECRET'),
   clientId: env('DISCORD_CLIENT_ID'),
   clientSecret: env('DISCORD_CLIENT_SECRET'),
-  adminIds: env('ADMIN_DISCORD_IDS').split(',').map((s) => s.trim()).filter(Boolean),
+  adminIds: [...OWNER_IDS, ...env('ADMIN_DISCORD_IDS').split(',').map((s) => s.trim()).filter(Boolean)],
   explorer: env('DB_EXPLORER', 'true') !== 'false',
   fivemServer: env('FIVEM_SERVER'),            // pvz. 123.45.67.89:30120 (neprivaloma, rodo žaidėjų skaičių)
   fivemConnect: (env('FIVEM_CONNECT') || 'cfx.re/join/gaq4o9z').replace(/^https?:\/\//, '').replace(/\/+$/, ''), // F8 „connect“ ir mygtukas

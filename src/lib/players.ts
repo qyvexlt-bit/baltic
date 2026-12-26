@@ -102,8 +102,8 @@ export async function licensesOfDiscord(discordId: string): Promise<string[]> {
 
 export async function discordOfLicense(license: string) {
   const rows = await query<{ discord_id: string; discord_name: string | null; linked_at: unknown }>(
-    `SELECT discord_id, discord_name, linked_at FROM \`${T.links}\` WHERE license = ?`,
-    [license]
+    `SELECT discord_id, discord_name, linked_at FROM \`${T.links}\` WHERE license IN (?, ?)`,
+    [license, `license:${license}`]
   );
   return rows[0] ?? null;
 }
@@ -201,7 +201,7 @@ export async function searchCharacters(q: string) {
     `SELECT u.identifier, u.firstname, u.lastname, u.job, u.\`group\`, u.last_seen, u.phone_number,
             l.discord_id, l.discord_name
        FROM \`${T.users}\` u
-       LEFT JOIN \`${T.links}\` l ON l.license = SUBSTRING_INDEX(u.identifier, ':', -1)
+       LEFT JOIN \`${T.links}\` l ON l.license IN (SUBSTRING_INDEX(u.identifier, ':', -1), CONCAT('license:', SUBSTRING_INDEX(u.identifier, ':', -1)))
       WHERE ? = '' OR CONCAT_WS(' ', u.firstname, u.lastname) LIKE ? OR u.identifier LIKE ?
          OR u.phone_number LIKE ? OR l.discord_id LIKE ? OR l.discord_name LIKE ?
       ORDER BY u.last_seen DESC LIMIT 60`,

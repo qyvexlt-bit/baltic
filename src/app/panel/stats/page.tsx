@@ -3,6 +3,7 @@ import { money, playtimeText } from '@/lib/format';
 
 export default async function Stats() {
   const { active: c } = await getPanel();
+  if (!c) return null;
   const cash = c!.cash, bank = c!.bank, total = cash + bank;
   const cp = total ? (cash / total) * 100 : 0;
   return (

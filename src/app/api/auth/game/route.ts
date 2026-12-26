@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     const linked = await query(
       `SELECT 1 FROM \`${cfg.t.links}\` WHERE license IN (?, ?)`, [license, license.slice(8)]);
     if (!linked.length) {
-      await query(`INSERT IGNORE INTO \`${cfg.t.links}\` (license, discord_id, discord_name) VALUES (?, ?, ?)`, [license, id, name]);
+      await query(`INSERT IGNORE INTO \`${cfg.t.links}\` (license, discord_id, discord_name) VALUES (?, ?, ?)`, [license.slice(8), id, name]);
     }
     const res = NextResponse.redirect(`${cfg.siteUrl}/panel`);
     const opts = '; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=43200';

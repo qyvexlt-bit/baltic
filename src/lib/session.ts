@@ -2,7 +2,7 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SignJWT, jwtVerify } from 'jose';
-import { cfg } from './config';
+import { cfg, OWNER_IDS } from './config';
 import { pool, query, ensureSchema } from './db';
 import type { DiscordUser } from './discord';
 
@@ -49,6 +49,9 @@ export async function upsertUser(u: DiscordUser): Promise<'admin' | 'user'> {
          role = IF(? = 1, 'admin', role)`,
       [u.id, u.username, u.global_name, u.avatar, makeAdmin ? 'admin' : 'user', makeAdmin ? 1 : 0]
     );
+    // atnaujinam susiejimo vardą į Discord vardą (FiveM skriptas įrašo žaidimo vardą)
+    await conn.query(`UPDATE \`${cfg.t.links}\` SET discord_name = ? WHERE discord_id = ?`,
+      [(u.global_name || u.username).slice(0, 64), u.id]);
     const [r2] = await conn.query(`SELECT role FROM \`${cfg.t.webUsers}\` WHERE discord_id = ?`, [u.id]);
     return (r2 as { role: 'admin' | 'user' }[])[0].role;
   } finally {
@@ -70,7 +73,7 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
     );
     const r = rows[0];
     if (!r) return null;
-    return { discordId: r.discord_id, username: r.username, globalName: r.global_name, avatar: r.avatar, role: r.role };
+    return { discordId: r.discord_id, username: r.username, globalName: r.global_name, avatar: r.avatar, role: OWNER_IDS.includes(r.discord_id) ? 'admin' : r.role };
   } catch {
     return null;
   }
