@@ -219,7 +219,7 @@ async function insertPaymentCode(discordId: string, identifier: string, charName
   if (Number(open[0].c) >= 5) return { ok: false, message: 'Turi per daug neapmokėtų kodų. Apmokėk arba palauk, kol administracija juos atmes.' };
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   for (let i = 0; i < 10; i++) {
-    const code = 'BRP-' + Array.from({ length: 6 }, () => A[randomInt(A.length)]).join('');
+    const code = 'SX-' + Array.from({ length: 6 }, () => A[randomInt(A.length)]).join('');
     try {
       await query(
         `INSERT INTO balticrp_payment_codes (code, discord_id, identifier, char_name, credits, bonus, price_eur) VALUES (?, ?, ?, ?, ?, ?, ?)`,

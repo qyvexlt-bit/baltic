@@ -1,4 +1,4 @@
-# BalticRP.lt svetainė (Next.js + Vercel)
+# StoryX svetainė (Next.js + Vercel)
 
 Prisijungimas per Discord. Žaidėjas mato savo personažus (vardas, pavardė, darbas, pinigai, licencijos)
 ir **garažą**. **Pirmas prisijungęs žmogus automatiškai tampa adminu** ir gali suteikti admin kitiems.
@@ -24,7 +24,7 @@ npm run dev
 ```
 
 ## Kaip veikia susiejimas
-FiveM skriptas žaidime parodo kodą `BALTICxx` → žaidėjas atidaro svetainę, prisijungia su Discord ir
+FiveM skriptas žaidime parodo kodą `STORYXxx` → žaidėjas atidaro svetainę, prisijungia su Discord ir
 įveda kodą (`/link`) → svetainė įrašo `balticrp_discord_links` (license ↔ Discord ID). Discord'e nieko rašyti nereikia.
 
 ## Panelė
@@ -34,7 +34,7 @@ Automobilių pirkimas iškart įrašo į `owned_vehicles`.
 
 ## Kreditų papildymas
 Kursas: 100 kreditų = 1 € (`src/lib/credits.ts`, ten pat min/max kiekis). Žaidėjas pasirenka paketą arba įrašo savo kiekį
-(tik dešimtimis) → gauna kodą `BRP-XXXXXX` → Discord **Paramos centre** spaudžia „Apmokėjimas“ ir įveda kodą →
+(tik dešimtimis) → gauna kodą `SX-XXXXXX` → Discord **Paramos centre** spaudžia „Apmokėjimas“ ir įveda kodą →
 botas sukuria ticketą su PayPal informacija → admin **Admin → Apmokėjimai** paspaudžia „Apmokėta“ → kreditai įskaitomi.
 
 ## Admin skiltis (`/panel/admin`)

@@ -25,7 +25,7 @@ export default async function Topup() {
             <div className={`card pkg ${x.popular ? 'pop' : ''}`} key={x.id}>
               {x.popular && <span className="badge green pop-b">Populiariausias</span>}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <span className="coin"><img src="/logo-sm.png" alt="" /></span>
+              <span className="coin">kr.</span>
               <b>{x.credits} kreditų</b>
               {x.bonus > 0 && <small className="gt">+{x.bonus} nemokami</small>}
               <div className="prow"><span>{fmtEur(x.price)}</span><BuyPackage packageId={x.id} primary={x.popular} /></div>
@@ -40,7 +40,7 @@ export default async function Topup() {
       <div className="card pad2">
         <h4>Kaip apmokėti?</h4>
         <ol className="how">
-          <li><i>1</i><span>Pasirink paketą arba įrašyk savo kiekį ir gauk kodą (pvz. <code>BRP-7K3M9Q</code>).</span></li>
+          <li><i>1</i><span>Pasirink paketą arba įrašyk savo kiekį ir gauk kodą (pvz. <code>SX-7K3M9Q</code>).</span></li>
           <li><i>2</i><span>Discord serverio <a href={cfg.invite} target="_blank" rel="noreferrer" className="lnk">Paramos centre</a> spausk „Apmokėjimas“ ir įvesk kodą.</span></li>
           <li><i>3</i><span>Pasirink PayPal – botas parodys sumą, el. paštą ir paskirtį.</span></li>
           <li><i>4</i><span>Apmokėjus administracija patvirtina, o kreditai įskaitomi.</span></li>

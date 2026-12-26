@@ -18,7 +18,7 @@ export default async function Payments({ searchParams }: { searchParams: { q?: s
     <>
       <h1 className="ph">Apmokėjimo kodai</h1>
       <p className="muted">Žaidėjas atidaro ticketą Discord ir nurodo kodą. Kai apmoka – spausk „Apmokėta“, kreditai įskaitomi iškart.</p>
-      <AdminSearch path="/panel/admin/payments" q={q} placeholder="Ieškoti pagal kodą (pvz. BRP-7K3M9Q), vardą ar Discord ID" />
+      <AdminSearch path="/panel/admin/payments" q={q} placeholder="Ieškoti pagal kodą (pvz. SX-7K3M9Q), vardą ar Discord ID" />
       {q && rows.length === 0 && <div className="card empty"><h3>Nieko nerasta</h3></div>}
       {(!q || pend.length > 0) && (
         <div className="card pad2">

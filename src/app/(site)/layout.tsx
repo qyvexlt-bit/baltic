@@ -13,9 +13,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <header className="nav">
         <div className="container nav-in">
           <Link href="/" className="brand">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo-sm.png" alt="" height={30} />
-            <span>BALTIC<b>RP</b></span>
+            <span>STORY<b>X</b></span>
           </Link>
           <nav className="nav-links">
             {s && <Link href="/panel">Panelis</Link>}
@@ -47,7 +45,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         </div>
       </header>
       <main>{children}</main>
-      <footer className="footer"><div className="container">© {new Date().getFullYear()} BalticRP.lt • Baltic Roleplay</div></footer>
+      <footer className="footer"><div className="container">© {new Date().getFullYear()} StoryX • StoryX</div></footer>
     </div>
   );
 }

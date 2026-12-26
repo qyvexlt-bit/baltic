@@ -17,13 +17,13 @@ export function PanelFrame({ sidebar, actions, children }: { sidebar: React.Reac
   const path = usePathname();
 
   useEffect(() => {
-    try { setCollapsed(localStorage.getItem('brp_collapsed') === '1'); } catch {}
+    try { setCollapsed(localStorage.getItem('sx_collapsed') === '1'); } catch {}
   }, []);
   useEffect(() => setOpen(false), [path]);
 
   const toggle = () => {
     setCollapsed((c) => {
-      try { localStorage.setItem('brp_collapsed', c ? '0' : '1'); } catch {}
+      try { localStorage.setItem('sx_collapsed', c ? '0' : '1'); } catch {}
       return !c;
     });
   };

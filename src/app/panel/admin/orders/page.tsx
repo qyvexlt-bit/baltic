@@ -19,14 +19,14 @@ export default async function AdminOrders({ searchParams }: { searchParams: { q?
       `SELECT i.id, i.order_id, i.name, i.qty, i.price, i.status, i.info, o.char_name, o.discord_id, o.created_at
          FROM balticrp_order_items i JOIN balticrp_orders o ON o.id = i.order_id ${where}
         ORDER BY i.status='pending' DESC, i.id DESC LIMIT 200`, params),
-    // įrašius kreditų kodą (BRP-…) parodom ir jį
+    // įrašius kreditų kodą (SX-…) parodom ir jį
     q.length >= 3 && !num ? query<any>(`SELECT * FROM balticrp_payment_codes WHERE code LIKE ? ORDER BY created_at DESC LIMIT 10`, [s]) : Promise.resolve([]),
   ]);
   return (
     <>
       <h1 className="ph">Užsakymai</h1>
       <p className="muted">Automobiliai išduodami automatiškai. Rankinės prekės laukia, kol pažymėsi kaip išduotas.</p>
-      <AdminSearch path="/panel/admin/orders" q={q} placeholder="Užsakymo #, BRP kodas, numeriai, prekė, vardas ar Discord ID" />
+      <AdminSearch path="/panel/admin/orders" q={q} placeholder="Užsakymo #, SX kodas, numeriai, prekė, vardas ar Discord ID" />
       {codes.length > 0 && <div className="card pad2"><h4>Kreditų kodai</h4><PaymentTable rows={codes} /></div>}
       {rows.length === 0 ? (
         codes.length === 0 && <div className="card empty"><h3>{q ? 'Nieko nerasta' : 'Užsakymų dar nėra'}</h3></div>

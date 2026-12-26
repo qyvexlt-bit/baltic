@@ -3,8 +3,8 @@ import { GameBridge } from '@/components/GameBridge';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Baltic Roleplay',
-  description: 'Baltic Roleplay žaidėjo panelis: personažai, transportas, parduotuvė ir VIP.',
+  title: 'StoryX',
+  description: 'StoryX žaidėjo panelis: personažai, transportas, parduotuvė ir VIP.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

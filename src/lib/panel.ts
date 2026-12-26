@@ -5,7 +5,7 @@ import { requireUser } from './session';
 import { licensesOfDiscord, loadCharacters } from './players';
 import { getCredits, getVip } from './shop';
 
-export const CHAR_COOKIE = 'brp_char';
+export const CHAR_COOKIE = 'sx_char';
 
 /** Visa, ko reikia panelės puslapiui: vartotojas, jo personažai, aktyvus personažas, kreditai, VIP. */
 export const getPanel = cache(async () => {

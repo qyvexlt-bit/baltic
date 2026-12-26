@@ -10,7 +10,9 @@ export const dynamic = 'force-dynamic';
 const ERRORS: Record<string, string> = {
   denied: 'Prisijungimas atšauktas.',
   state: 'Sesija pasibaigė. Bandyk dar kartą.',
-  login: 'Nepavyko prisijungti. Bandyk dar kartą arba kreipkis į administraciją.',
+  discord: 'Discord atmetė prisijungimą (patikrink DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET ir SITE_URL).',
+  db: 'Nepavyko pasiekti duomenų bazės (patikrink DB_HOST, DB_USER, DB_PASSWORD, DB_NAME).',
+  session: 'Nepavyko sukurti sesijos (SESSION_SECRET turi būti bent 16 simbolių).',
 };
 
 export default async function Home({ searchParams }: { searchParams: { error?: string } }) {
@@ -26,12 +28,10 @@ export default async function Home({ searchParams }: { searchParams: { error?: s
       <section className="lp-hero">
         <div className="lp-bg" aria-hidden />
         <div className="container lp-in">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="lp-logo" src="/logo.png" alt="" />
           {online && (
             <span className="lp-pill"><span className="dot" /> <b>{online.players}{online.max > 0 ? ` / ${online.max}` : ''}</b> žaidėjų mieste</span>
           )}
-          <h1>Tavo gyvenimas<br /><em>prasideda Baltic.</em></h1>
+          <h1>Tavo gyvenimas<br /><em>prasideda StoryX.</em></h1>
           <p>Lietuviška FiveM roleplay bendruomenė. Žaisk mieste, o čia valdyk personažus, garažą ir pirkinius.</p>
           {err && <div className="alert bad">{err}</div>}
           <div className="lp-cta">

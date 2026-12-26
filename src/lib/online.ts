@@ -44,7 +44,7 @@ async function fromCfx(): Promise<Online | null> {
   if (!code) return null;
   try {
     const res = await fetch(`https://servers-frontend.fivem.net/api/servers/single/${code}`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 BalticRP' },
+      headers: { 'User-Agent': 'Mozilla/5.0 StoryX' },
       next: { revalidate: 30 },
       signal: AbortSignal.timeout(2500),
     });

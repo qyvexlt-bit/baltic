@@ -79,7 +79,7 @@ export const ENTITIES: Record<string, Entity> = {
       { name: 'price', label: 'Kaina (kreditais)', type: 'number', required: true, def: 0 },
       { name: 'days', label: 'Galioja (dienų)', type: 'number', required: true, def: 30 },
       { name: 'perks', label: 'Privilegijos (kiekviena naujoje eilutėje)', type: 'textarea', max: 2000 },
-      { name: 'accent', label: 'Spalva (#hex)', type: 'text', def: '#2eeb5c', max: 12 },
+      { name: 'accent', label: 'Spalva (#hex)', type: 'text', def: '#3b82f6', max: 12 },
       { name: 'popular', label: 'Populiariausias', type: 'checkbox', def: false },
       { name: 'sort', label: 'Eilės numeris', type: 'number', def: 0 },
       { name: 'enabled', label: 'Rodomas', type: 'checkbox', def: true },

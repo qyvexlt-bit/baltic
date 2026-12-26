@@ -6,9 +6,9 @@ function ident(name: string): string {
 const env = (k: string, d = '') => (process.env[k] ?? d).trim();
 
 export const cfg = {
-  siteUrl: env('SITE_URL', 'http://localhost:3000').replace(/\/+$/, ''),
-  serverName: env('SERVER_NAME', 'Baltic Roleplay'),
-  invite: env('DISCORD_INVITE', 'https://discord.gg/balticrp'),
+  siteUrl: (env('SITE_URL') || (env('VERCEL_PROJECT_PRODUCTION_URL') ? `https://${env('VERCEL_PROJECT_PRODUCTION_URL')}` : 'http://localhost:3000')).replace(/\/+$/, ''),
+  serverName: env('SERVER_NAME', 'StoryX'),
+  invite: env('DISCORD_INVITE', '#'),
   currency: env('CURRENCY', '€'),
   sessionSecret: env('SESSION_SECRET'),
   clientId: env('DISCORD_CLIENT_ID'),

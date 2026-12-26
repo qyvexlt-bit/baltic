@@ -6,8 +6,8 @@ import { cfg } from './config';
 import { pool, query, ensureSchema } from './db';
 import type { DiscordUser } from './discord';
 
-export const SESSION_COOKIE = 'brp_session';
-export const STATE_COOKIE = 'brp_oauth_state';
+export const SESSION_COOKIE = 'sx_session';
+export const STATE_COOKIE = 'sx_oauth_state';
 
 export interface SessionUser {
   discordId: string;

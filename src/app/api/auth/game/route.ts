@@ -18,11 +18,14 @@ export async function GET(req: NextRequest) {
     await query(
       `INSERT INTO \`${cfg.t.webUsers}\` (discord_id, username, last_login) VALUES (?, ?, NOW())
        ON DUPLICATE KEY UPDATE last_login = NOW()`, [id, name]);
+    // Lentelėje licencija saugoma be „license:“ (taip ją skaito FiveM skriptas ir botas)
+    const hex = license.replace(/^license:/, '');
+    await query(`UPDATE IGNORE \`${cfg.t.links}\` SET license = ? WHERE license = ?`, [hex, license]);
     // Automatiškai susiejam, jei ši licencija dar niekam nepriskirta
     const linked = await query(
-      `SELECT 1 FROM \`${cfg.t.links}\` WHERE license IN (?, ?)`, [license, license.slice(8)]);
+      `SELECT 1 FROM \`${cfg.t.links}\` WHERE license IN (?, ?)`, [license, hex]);
     if (!linked.length) {
-      await query(`INSERT IGNORE INTO \`${cfg.t.links}\` (license, discord_id, discord_name) VALUES (?, ?, ?)`, [license, id, name]);
+      await query(`INSERT IGNORE INTO \`${cfg.t.links}\` (license, discord_id, discord_name) VALUES (?, ?, ?)`, [hex, id, name]);
     }
     const res = NextResponse.redirect(`${cfg.siteUrl}/panel`);
     const opts = '; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=43200';

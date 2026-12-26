@@ -1,7 +1,7 @@
 import mysql, { Pool, RowDataPacket } from 'mysql2/promise';
 import { cfg } from './config';
 
-const g = globalThis as unknown as { __brpPool?: Pool; __brpSchema?: Promise<void> };
+const g = globalThis as unknown as { __sxPool?: Pool; __sxSchema?: Promise<void> };
 
 /** Jei DB pasiektas jungčių limitas, palaukia ir bando dar kartą. */
 async function retry<R>(fn: () => Promise<R>): Promise<R> {
@@ -17,8 +17,8 @@ async function retry<R>(fn: () => Promise<R>): Promise<R> {
 }
 
 export function pool(): Pool {
-  if (!g.__brpPool) {
-    g.__brpPool = mysql.createPool({
+  if (!g.__sxPool) {
+    g.__sxPool = mysql.createPool({
       host: cfg.db.host,
       port: cfg.db.port,
       user: cfg.db.user,
@@ -35,13 +35,13 @@ export function pool(): Pool {
       bigNumberStrings: true,
       connectTimeout: 10000,
     });
-    const p = g.__brpPool as any;
+    const p = g.__sxPool as any;
     for (const name of ['query', 'getConnection']) {
       const orig = p[name].bind(p);
       p[name] = (...args: unknown[]) => retry(() => orig(...args));
     }
   }
-  return g.__brpPool;
+  return g.__sxPool;
 }
 
 export async function query<T = RowDataPacket>(sql: string, params: unknown[] = []): Promise<T[]> {
@@ -52,8 +52,8 @@ export async function query<T = RowDataPacket>(sql: string, params: unknown[] = 
 
 /** Sukuria svetainės / susiejimo lenteles, jei jų dar nėra. */
 export function ensureSchema(): Promise<void> {
-  if (!g.__brpSchema) {
-    g.__brpSchema = (async () => {
+  if (!g.__sxSchema) {
+    g.__sxSchema = (async () => {
       const p = pool();
       await p.query(
         `CREATE TABLE IF NOT EXISTS \`${cfg.t.webUsers}\` (
@@ -93,7 +93,7 @@ export function ensureSchema(): Promise<void> {
         `CREATE TABLE IF NOT EXISTS balticrp_vip_plans (
           id INT NOT NULL AUTO_INCREMENT, name VARCHAR(60) NOT NULL, tier VARCHAR(20) NOT NULL,
           price INT NOT NULL DEFAULT 0, days INT NOT NULL DEFAULT 30, perks TEXT DEFAULT NULL,
-          popular TINYINT(1) NOT NULL DEFAULT 0, accent VARCHAR(12) NOT NULL DEFAULT '#2eeb5c',
+          popular TINYINT(1) NOT NULL DEFAULT 0, accent VARCHAR(12) NOT NULL DEFAULT '#3b82f6',
           sort INT NOT NULL DEFAULT 0, enabled TINYINT(1) NOT NULL DEFAULT 1,
           PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
         `CREATE TABLE IF NOT EXISTS balticrp_credit_packages (
@@ -151,9 +151,9 @@ export function ensureSchema(): Promise<void> {
       if (!have.has('link_fails')) await p.query(`ALTER TABLE \`${cfg.t.webUsers}\` ADD COLUMN link_fails INT NOT NULL DEFAULT 0`);
       if (!have.has('link_fail_at')) await p.query(`ALTER TABLE \`${cfg.t.webUsers}\` ADD COLUMN link_fail_at DATETIME DEFAULT NULL`);
     })().catch((e) => {
-      g.__brpSchema = undefined;
+      g.__sxSchema = undefined;
       throw e;
     });
   }
-  return g.__brpSchema;
+  return g.__sxSchema;
 }

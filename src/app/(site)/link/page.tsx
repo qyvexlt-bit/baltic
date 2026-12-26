@@ -22,10 +22,10 @@ export default async function LinkPage({ searchParams }: { searchParams: { e?: s
       <div className="card link-card">
         <Emoji name="lock" size={56} />
         <h2>Susiek žaidimo paskyrą</h2>
-        <p>Prisijunk į serverį. Ekrane pamatysi kodą (pvz. <code>BALTIC47</code>). Įvesk jį čia.</p>
+        <p>Prisijunk į serverį. Ekrane pamatysi kodą (pvz. <code>SX47</code>). Įvesk jį čia.</p>
         {err && <div className="alert bad">{err}</div>}
         <form action={linkAccount} className="link-form">
-          <input className="input code-in" name="code" placeholder="BALTIC00" maxLength={16} autoComplete="off" autoCapitalize="characters" required />
+          <input className="input code-in" name="code" placeholder="SX00" maxLength={16} autoComplete="off" autoCapitalize="characters" required />
           <button className="btn btn-primary" type="submit">Susieti</button>
         </form>
         <p className="muted small">Kodas galioja ribotą laiką. Jei pasibaigė, žaidime bus parodytas naujas.</p>
