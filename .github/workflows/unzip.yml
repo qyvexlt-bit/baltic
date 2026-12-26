@@ -1,0 +1,33 @@
+name: Unzip
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Isvalyti ir isarchyvuoti
+        run: |
+          set -e
+          shopt -s nullglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then echo "Nerasta jokio zip"; exit 1; fi
+          tmp=$(mktemp -d)
+          for f in "${zips[@]}"; do unzip -oq "$f" -d "$tmp"; done
+          rm -rf "$tmp/__MACOSX" "$tmp/.github" "$tmp/.git"
+          src="$tmp"
+          if [ ! -f "$src/package.json" ]; then
+            for d in "$tmp"/*/; do
+              if [ -f "$d/package.json" ]; then src="$d"; fi
+            done
+          fi
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github -exec rm -rf {} +
+          cp -a "$src/." .
+      - name: Issaugoti ir ikelti
+        run: |
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
+          git add -A
+          git commit -m "Isarchyvuota ir sutvarkyta"
+          git push
