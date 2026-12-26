@@ -644,3 +644,31 @@ h4 span.emoji.ibox{width:26px;height:26px;border-radius:7px}
   .hero .cta .btn{width:100%}
 }
 @media(max-width:600px){.f8{gap:8px;padding:10px}.f8 code{font-size:11.5px;white-space:normal;overflow-wrap:anywhere}}
+
+/* ===== naujas pradinis puslapis ===== */
+.lp-hero{position:relative;display:flex;align-items:center;min-height:calc(100vh - 68px);min-height:calc(100svh - 68px);padding:56px 0 64px;text-align:center;overflow:hidden}
+.lp-bg{position:absolute;inset:0;background:
+  linear-gradient(180deg,rgba(8,11,9,.72) 0%,rgba(8,11,9,.45) 45%,var(--bg) 100%),
+  url('/hero.jpg') center/cover,url('/hero.svg') center bottom/cover}
+.lp-in{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center}
+.lp-logo{width:104px;height:auto;filter:drop-shadow(0 0 30px rgba(34,197,94,.55));margin-bottom:28px}
+.lp-pill{display:inline-flex;align-items:center;gap:10px;padding:9px 18px;border-radius:99px;border:1px solid var(--line);background:rgba(8,11,9,.75);font-size:14px;margin-bottom:24px}
+.lp-hero h1{font-size:clamp(38px,11vw,76px);line-height:1.1;letter-spacing:-.03em;font-weight:900}
+.lp-hero h1 em{font-style:normal;color:var(--g)}
+.lp-hero p{max-width:520px;margin-top:22px;font-size:17px;line-height:1.7;color:#c3cdc6}
+.lp-cta{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;max-width:440px;margin-top:36px}
+.lp-cta .wide{grid-column:1/-1}
+.lp-cta .btn{min-height:56px}
+.lp-hero .f8{width:100%;max-width:440px;margin-top:18px;text-align:left;background:rgba(8,11,9,.75)}
+.lp-hero .newbie{margin-top:28px;border:0}
+.lp-sec{padding-top:64px;padding-bottom:24px}
+.lp-sec h2,#pradeti .h2{font-size:28px;line-height:1.25;margin-bottom:28px;text-align:center}
+.lp-feats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.lp-feats .card{padding:24px 20px}
+.lp-feats h3{margin:18px 0 8px;font-size:17px}
+.lp-feats p{color:var(--mut);font-size:14px;line-height:1.65}
+#pradeti{padding-top:56px;padding-bottom:56px}
+.join{justify-content:center;text-align:center;padding:40px 24px}
+.join .h2{margin-bottom:10px}.join .cta{width:100%;justify-content:center}
+@media(max-width:900px){.lp-feats{grid-template-columns:1fr 1fr;gap:14px}}
+@media(max-width:600px){.lp-feats .card{padding:20px 16px}#pradeti .grid{gap:14px}}

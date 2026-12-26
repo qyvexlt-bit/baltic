@@ -20,47 +20,37 @@ export default async function Home({ searchParams }: { searchParams: { error?: s
 
   const online = await getOnline();
   const connect = cfg.fivemConnect;
-  const percent = online?.max ? Math.min(100, (online.players / online.max) * 100) : 0;
 
   return (
     <>
-      <section className="hero">
-        <div className="container hero-in">
-          <div className="hero-text">
-            <h1>Tavo gyvenimas<br />prasideda Baltic.</h1>
-            <p>Prisijunk prie {cfg.serverName} – lietuviškos FiveM roleplay bendruomenės. O čia valdyk savo personažus, garažą ir pirkinius.</p>
-            {err && <div className="alert bad">{err}</div>}
-            <div className="cta">
-              {connect && <a className="btn btn-primary btn-lg" href={`fivem://connect/${connect}`}>▷ Jungtis į serverį</a>}
-              <a className={`btn btn-lg ${connect ? 'btn-ghost' : 'btn-primary'}`} href="/api/auth/login">Prisijungti su Discord</a>
-              <a className="btn btn-ghost btn-lg" href={cfg.invite} target="_blank" rel="noreferrer">Discord serveris</a>
-            </div>
-            {connect && <CopyConnect address={connect} />}
-            <a className="newbie" href="#pradeti">Naujas? Kaip pradėti</a>
+      <section className="lp-hero">
+        <div className="lp-bg" aria-hidden />
+        <div className="container lp-in">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="lp-logo" src="/logo.png" alt="" />
+          {online && (
+            <span className="lp-pill"><span className="dot" /> <b>{online.players}{online.max > 0 ? ` / ${online.max}` : ''}</b> žaidėjų mieste</span>
+          )}
+          <h1>Tavo gyvenimas<br /><em>prasideda Baltic.</em></h1>
+          <p>Lietuviška FiveM roleplay bendruomenė. Žaisk mieste, o čia valdyk personažus, garažą ir pirkinius.</p>
+          {err && <div className="alert bad">{err}</div>}
+          <div className="lp-cta">
+            {connect && <a className="btn btn-primary btn-lg wide" href={`fivem://connect/${connect}`}>▷ Jungtis į serverį</a>}
+            <a className={`btn btn-lg ${connect ? 'btn-ghost' : 'btn-primary wide'}`} href="/api/auth/login">Panelis</a>
+            <a className={`btn btn-ghost btn-lg ${connect ? '' : 'wide'}`} href={cfg.invite} target="_blank" rel="noreferrer">Discord</a>
           </div>
-          <div className="shot-wrap">
-            <div className="shot" role="img" aria-label={`${cfg.serverName} miestas`} />
-            <div className="live-card">
-              {online ? (
-                <>
-                  <small>Žaidėjai mieste dabar</small>
-                  <b>{online.players}</b>{online.max > 0 && <span> / {online.max}</span>}
-                  <div className="meter"><i style={{ width: `${percent}%` }} /></div>
-                </>
-              ) : (
-                <><small>{cfg.serverName}</small><b>More than a game</b></>
-              )}
-            </div>
-          </div>
+          {connect && <CopyConnect address={connect} />}
+          <a className="newbie" href="#pradeti">Naujas? Kaip pradėti ↓</a>
         </div>
       </section>
 
-      <section className="container section">
-        <div className="grid g4">
-          <div className="card feat"><Emoji name="team" size={44} /><h3>Personažai</h3><p>Pinigai, darbas, žaidimo laikas ir visa informacija.</p></div>
-          <div className="card feat"><Emoji name="import" size={44} /><h3>Transportas</h3><p>Garažas su numeriais, kuro ir variklio būkle.</p></div>
-          <div className="card feat"><Emoji name="ticket" size={44} /><h3>Parduotuvė</h3><p>Automobiliai ir kitos prekės už kreditus.</p></div>
-          <div className="card feat"><Emoji name="vip" size={44} /><h3>VIP planai</h3><p>Privilegijos, kurios aktyvuojamos iškart.</p></div>
+      <section className="container lp-sec">
+        <h2>Viskas vienoje vietoje</h2>
+        <div className="lp-feats">
+          <div className="card"><Emoji name="team" size={44} /><h3>Personažai</h3><p>Pinigai, darbas ir žaidimo laikas.</p></div>
+          <div className="card"><Emoji name="import" size={44} /><h3>Garažas</h3><p>Numeriai, kuras ir variklio būklė.</p></div>
+          <div className="card"><Emoji name="ticket" size={44} /><h3>Parduotuvė</h3><p>Automobiliai ir prekės už kreditus.</p></div>
+          <div className="card"><Emoji name="vip" size={44} /><h3>VIP planai</h3><p>Privilegijos aktyvuojamos iškart.</p></div>
         </div>
       </section>
 
