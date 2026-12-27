@@ -1,6 +1,6 @@
 'use client';
 import { CartArt } from './Art';
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { doCheckout } from '@/app/panel/actions';
@@ -16,8 +16,9 @@ function write(c: CartMap) {
   try { localStorage.setItem(KEY, JSON.stringify(c)); } catch {}
   window.dispatchEvent(new Event('brp-cart'));
 }
-function useCart(): CartMap {
-  const [cart, setCart] = useState<CartMap>({});
+/** null = krepšelis dar neperskaitytas (kad nesumirksėtų „tuščias“). */
+function useCart(): CartMap | null {
+  const [cart, setCart] = useState<CartMap | null>(null);
   useEffect(() => {
     const sync = () => setCart(read());
     sync();
@@ -28,32 +29,102 @@ function useCart(): CartMap {
   return cart;
 }
 
+const count = (c: CartMap) => Object.values(c).reduce((a, b) => a + b, 0);
+
+/** Krepšelis nuvažiuoja nuo mygtuko iki krepšelio viršutinėje juostoje. */
+function driveToBadge(from: HTMLElement) {
+  const target = document.querySelector<HTMLElement>('[data-cart-target]');
+  const icon = target?.querySelector('svg');
+  if (!target || !icon || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const a = from.getBoundingClientRect();
+  const b = icon.getBoundingClientRect();
+  const size = 34;
+  const car = document.createElement('span');
+  car.className = 'cart-drive rolling';
+  car.appendChild(icon.cloneNode(true));
+  document.body.appendChild(car);
+
+  const x0 = a.left + a.width / 2 - size / 2, y0 = a.top - size + 6;
+  const x1 = b.left + b.width / 2 - size / 2, y1 = b.top + b.height / 2 - size / 2;
+  const dir = x1 >= x0 ? 1 : -1; // žiūri į tą pusę, į kurią važiuoja
+  const at = (x: number, y: number, tilt: number, scale = 1) =>
+    `translate(${x}px, ${y}px) scale(${dir * scale}, ${scale}) rotate(${tilt}deg)`;
+  car.animate(
+    [
+      { transform: at(x0, y0, 0), offset: 0 },
+      { transform: at(x0 - dir * 14, y0, -8), offset: 0.14 }, // įsibėgėja
+      { transform: at(x0 + dir * 56, y0, 4), offset: 0.38 },  // pavažiuoja
+      { transform: at(x1, y1, -14, 0.6), offset: 1 },         // užvažiuoja į viršų
+    ],
+    { duration: 950, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'both' },
+  ).onfinish = () => {
+    car.remove();
+    target.classList.remove('bump');
+    void target.offsetWidth; // paleidžia animaciją iš naujo
+    target.classList.add('bump');
+  };
+}
+
 export function CartBadge() {
-  const cart = useCart();
-  const n = Object.values(cart).reduce((a, b) => a + b, 0);
+  const n = count(useCart() ?? {});
   return (
-    <Link href="/panel/cart" className="chip chip-btn">
+    <Link href="/panel/cart" className="chip chip-btn cart-chip" data-cart-target>
       <CartArt size={18} /> Krepšelis{n > 0 && <b className="chip-n">{n}</b>}
     </Link>
   );
 }
 
 export function AddToCart({ id }: { id: number }) {
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <button
       type="button"
-      className="btn btn-primary btn-sm"
-      onClick={() => {
+      className={`btn btn-primary btn-sm add-btn ${done ? 'added' : ''}`}
+      aria-live="polite"
+      onClick={(e) => {
         const c = read();
         c[id] = Math.min((c[id] || 0) + 1, 20);
         write(c);
-        setDone(true);
-        setTimeout(() => setDone(false), 1400);
+        driveToBadge(e.currentTarget);
+        setDone((d) => d + 1);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setDone(0), 1400);
       }}
     >
-      {done ? '✓ Pridėta' : 'Į krepšelį'}
+      <span className="add-label">{done ? 'Pridėta' : 'Į krepšelį'}</span>
+      {done > 0 && <span className="add-run rolling" key={done}><CartArt size={20} load={1} /></span>}
     </button>
+  );
+}
+
+/** Kelias su važiuojančiu krepšeliu: „idle“ – vietoje rieda, „go“ – išvažiuoja su pirkiniais. */
+function CartScene({ mode }: { mode: 'idle' | 'go' }) {
+  return (
+    <div className={`scene ${mode} rolling`} aria-hidden>
+      <span className="scene-cart"><i /><i /><i /><CartArt size={72} load={mode === 'go' ? 2 : 0} /></span>
+      <span className="road" />
+    </div>
+  );
+}
+
+/** Krepšelis važiuoja juosta tiek, kiek kreditų sudaro suma. */
+function CreditTrack({ total, credits, pending }: { total: number; credits: number; pending: boolean }) {
+  const [moving, setMoving] = useState(true);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(true);
+    setMoving(true);
+    const t = setTimeout(() => setMoving(false), 900);
+    return () => clearTimeout(t);
+  }, [total, credits]);
+  const part = !ready ? 0 : credits > 0 ? Math.min(total / credits, 1) : 1;
+  return (
+    <div className={`track ${total > credits ? 'over' : ''} ${moving || pending ? 'rolling' : ''}`} aria-hidden>
+      <span className="track-cart" style={{ left: `calc((100% - 34px) * ${part})` }}><CartArt size={34} load={2} /></span>
+      <span className="track-line"><i style={{ width: `${part * 100}%` }} /></span>
+    </div>
   );
 }
 
@@ -66,56 +137,86 @@ export function CartView({ credits }: { credits: number }) {
   const [loaded, setLoaded] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
-  const ids = Object.keys(cart).join(',');
+  const ids = cart ? Object.keys(cart).join(',') : null;
 
   useEffect(() => {
+    if (ids === null) return;
     if (!ids) { setProducts([]); setLoaded(true); return; }
     fetch(`/api/shop/products?ids=${ids}`).then((r) => r.json()).then((d) => { setProducts(d.products || []); setLoaded(true); }).catch(() => setLoaded(true));
   }, [ids]);
 
-  const rows = products.filter((p) => cart[p.id]);
-  const total = rows.reduce((n, p) => n + p.price * cart[p.id], 0);
+  const rows = products.filter((p) => cart?.[p.id]);
+  const total = rows.reduce((n, p) => n + p.price * (cart?.[p.id] ?? 0), 0);
+  const items = rows.reduce((n, p) => n + (cart?.[p.id] ?? 0), 0);
+  const short = total - credits;
+  const kr = (n: number) => `${n.toLocaleString('lt-LT')} kr.`;
 
   const setQty = (id: number, q: number) => {
+    setMsg(null);
     const c = read();
     if (q <= 0) delete c[id]; else c[id] = Math.min(q, 20);
     write(c);
   };
 
-  if (loaded && rows.length === 0 && !msg?.ok) {
-    return (
+  if (!cart || !loaded) {
+    return <div className="card empty"><CartScene mode="idle" /><p className="muted">Kraunama…</p></div>;
+  }
+
+  if (rows.length === 0) {
+    return msg?.ok ? (
+      <div className="card empty" role="status">
+        <CartScene mode="go" />
+        <h3>Pirkinys išvažiavo</h3>
+        <p className="muted">{msg.text}</p>
+        <Link className="btn btn-ghost" href="/panel/shop">Grįžti į parduotuvę</Link>
+      </div>
+    ) : (
       <div className="card empty">
-        <div className="empty-ico"><CartArt size={56} /></div>
+        <CartScene mode="idle" />
         <h3>Krepšelis tuščias</h3>
         <p className="muted">Pridėk prekių iš parduotuvės.</p>
-        <Link className="btn btn-ghost" href="/panel/shop">Į parduotuvę</Link>
+        <Link className="btn btn-primary" href="/panel/shop">Į parduotuvę</Link>
       </div>
     );
   }
 
   return (
-    <div className="card pad">
-      {msg && <div className={`alert ${msg.ok ? 'ok' : 'bad'}`}>{msg.text}</div>}
+    <div className="cart-grid">
       <div className="cart-list">
         {rows.map((p) => (
-          <div className="cart-row" key={p.id}>
-            {p.image_url ? <CarImg src={p.image_url} fallback={<div className="cart-ph"><CartArt size={28} /></div>} /> : <div className="cart-ph"><CartArt size={28} /></div>}
-            <div className="cart-name"><b>{p.name}</b><small>{p.price} kr.</small></div>
-            <div className="qty">
-              <button type="button" onClick={() => setQty(p.id, cart[p.id] - 1)}>−</button>
-              <span>{cart[p.id]}</span>
-              <button type="button" onClick={() => setQty(p.id, cart[p.id] + 1)}>+</button>
+          <div className="card cart-row" key={p.id}>
+            <div className="cart-pic">
+              {p.image_url ? <CarImg src={p.image_url} fallback={<CartArt size={28} />} /> : <CartArt size={28} />}
             </div>
-            <b className="cart-sum">{p.price * cart[p.id]} kr.</b>
+            <div className="cart-name"><b>{p.name}</b><small>{kr(p.price)} / vnt.</small></div>
+            <div className="qty">
+              <button type="button" aria-label="Mažiau" onClick={() => setQty(p.id, cart[p.id] - 1)}>−</button>
+              <span>{cart[p.id]}</span>
+              <button type="button" aria-label="Daugiau" disabled={cart[p.id] >= 20} onClick={() => setQty(p.id, cart[p.id] + 1)}>+</button>
+            </div>
+            <b className="cart-sum">{kr(p.price * cart[p.id])}</b>
+            <button type="button" className="cart-del" aria-label={`Išimti: ${p.name}`} onClick={() => setQty(p.id, 0)}>×</button>
           </div>
         ))}
       </div>
-      {rows.length > 0 && (
-        <div className="cart-foot">
-          <div><span className="muted">Iš viso</span><b className="big">{total} kr.</b><small className={credits < total ? 'bad-t' : 'muted'}> Turi: {credits} kr.</small></div>
+
+      <aside className="card cart-side">
+        <h4>Santrauka</h4>
+        {msg && !msg.ok && <div className="alert bad sm" role="alert">{msg.text}</div>}
+        <CreditTrack total={total} credits={credits} pending={pending} />
+        <dl>
+          <div><dt>Prekės</dt><dd>{items}</dd></div>
+          <div><dt>Turi kreditų</dt><dd>{kr(credits)}</dd></div>
+          <div className={short > 0 ? 'bad-t' : ''}><dt>{short > 0 ? 'Trūksta' : 'Liks'}</dt><dd>{kr(Math.abs(short))}</dd></div>
+          <div className="sum"><dt>Iš viso</dt><dd>{kr(total)}</dd></div>
+        </dl>
+        {short > 0 ? (
+          <Link className="btn btn-primary btn-block" href="/panel/topup">Papildyti kreditus</Link>
+        ) : (
           <button
-            className="btn btn-primary"
-            disabled={pending || credits < total}
+            type="button"
+            className="btn btn-primary btn-block"
+            disabled={pending}
             onClick={() =>
               start(async () => {
                 const r = await doCheckout(rows.map((p) => ({ id: p.id, qty: cart[p.id] })));
@@ -124,10 +225,11 @@ export function CartView({ credits }: { credits: number }) {
               })
             }
           >
-            {pending ? 'Vykdoma…' : credits < total ? 'Nepakanka kreditų' : 'Pirkti'}
+            {pending ? 'Vykdoma…' : 'Pirkti'}
           </button>
-        </div>
-      )}
+        )}
+        <Link className="cart-more" href="/panel/shop">Tęsti apsipirkimą</Link>
+      </aside>
     </div>
   );
 }
