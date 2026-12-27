@@ -19,7 +19,21 @@ export function PanelFrame({ sidebar, actions, children }: { sidebar: React.Reac
   useEffect(() => {
     try { setCollapsed(localStorage.getItem('brp_collapsed') === '1'); } catch {}
   }, []);
-  useEffect(() => setOpen(false), [path]);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => { setOpen(false); setLoading(false); }, [path]);
+  // paspaudus nuorodą į kitą skiltį viršuje iškart pajuda juosta
+  const track = (e: React.MouseEvent) => {
+    if (e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const a = (e.target as HTMLElement).closest('a');
+    const href = a?.getAttribute('href');
+    if (href?.startsWith('/panel') && href.split(/[?#]/)[0] !== path) setLoading(true);
+  };
+  // jei perėjimas neįvyko, juosta nelieka kabėti
+  useEffect(() => {
+    if (!loading) return;
+    const t = setTimeout(() => setLoading(false), 8000);
+    return () => clearTimeout(t);
+  }, [loading]);
 
   const toggle = () => {
     setCollapsed((c) => {
@@ -29,7 +43,8 @@ export function PanelFrame({ sidebar, actions, children }: { sidebar: React.Reac
   };
 
   return (
-    <div className={`pf ${collapsed ? 'collapsed' : ''} ${open ? 'open' : ''}`}>
+    <div className={`pf ${collapsed ? 'collapsed' : ''} ${open ? 'open' : ''}`} onClickCapture={track}>
+      {loading && <div className="nav-bar" aria-hidden />}
       <aside className="pf-side">
         {sidebar}
         <div className="pf-foot">

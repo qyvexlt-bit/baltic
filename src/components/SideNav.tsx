@@ -7,23 +7,23 @@ export interface NavItem { href: string; label: string; emoji: string; exact?: b
 export interface NavSection { title: string; items: NavItem[] }
 export interface Zone { key: 'civ' | 'vip' | 'admin'; label: string; href: string; emoji: string; sections: NavSection[] }
 
-/** Trys atskiros erdvės: Civilis, VIP ir Admin. Meniu rodo tik tos, kurioje esi. */
+/** Erdvės: Civilis visiems, VIP tik VIP nariams, Admin tik adminams. Meniu rodo tik tos, kurioje esi. */
 export function SideNav({ zones }: { zones: Zone[] }) {
   const path = usePathname();
   const active = (i: NavItem) => (i.exact ? path === i.href : path === i.href || path.startsWith(i.href + '/'));
-  const key = path.startsWith('/panel/admin') ? 'admin' : path.startsWith('/panel/vip') ? 'vip' : 'civ';
+  const key = path.startsWith('/panel/admin') ? 'admin' : path.startsWith('/panel/vip/club') ? 'vip' : 'civ';
   const zone = zones.find((z) => z.key === key) ?? zones[0];
   return (
     <>
-      <div className="zones" role="navigation" aria-label="Erdvės">
+      {zones.length > 1 && <div className="zones" role="navigation" aria-label="Erdvės">
         {zones.map((z) => (
           <Link key={z.key} href={z.href} className={`zone zone-${z.key} ${z.key === zone.key ? 'on' : ''}`} aria-current={z.key === zone.key ? 'page' : undefined} title={z.label}>
             <Icon name={z.emoji} size={18} />
             <span className="pf-txt">{z.label}</span>
           </Link>
         ))}
-      </div>
-      <nav className="sn">
+      </div>}
+      <nav className="sn" key={zone.key}>
         {zone.sections.map((s) => (
           <div key={s.title} className="sn-sec">
             <div className="sn-title">{s.title}</div>

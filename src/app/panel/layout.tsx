@@ -9,6 +9,7 @@ import { NoDataGate } from '@/components/NoDataGate';
 import { Crumb } from '@/components/Crumb';
 import { CreditArt } from '@/components/Art';
 import { CartBadge } from '@/components/cart';
+import { CountUp } from '@/components/CountUp';
 import { setCharacter } from './actions';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -43,18 +44,20 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     ] },
     { title: 'Pirkti', items: [
       { href: '/panel/shop', label: 'Parduotuvė', emoji: 'ticket' },
+      { href: '/panel/vip', label: 'VIP planai', emoji: 'vip', exact: true },
       { href: '/panel/topup', label: 'Papildymas', emoji: 'credits' },
       { href: '/panel/orders', label: 'Pirkimai', emoji: 'claim' },
     ] },
   ];
-  const vipSections: NavSection[] = [{ title: 'VIP', items: [
-    ...(p.tier ? [{ href: '/panel/vip/club', label: `${p.tier.name} klubas`, emoji: 'leader' }] : []),
-    { href: '/panel/vip', label: 'VIP planai', emoji: 'vip', exact: true },
-  ] }];
   const zones: Zone[] = [
     { key: 'civ', label: 'Civilis', href: '/panel', emoji: 'team', sections },
-    { key: 'vip', label: 'VIP', href: p.tier ? '/panel/vip/club' : '/panel/vip', emoji: 'vip', sections: vipSections },
   ];
+  // VIP erdvę mato tik VIP nariai; VIP pirkimas yra Civilio meniu
+  if (p.tier) {
+    zones.push({ key: 'vip', label: 'VIP', href: '/panel/vip/club', emoji: 'vip', sections: [
+      { title: 'VIP', items: [{ href: '/panel/vip/club', label: `${p.tier.name} klubas`, emoji: 'leader' }] },
+    ] });
+  }
   if (isAdmin) {
     const system = [
       { href: '/panel/admin/users', label: 'Vartotojai', emoji: 'addstaff' },
@@ -133,7 +136,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <Suspense fallback={null}><Online /></Suspense>
         <CartBadge />
         <Link href="/panel/topup" className="chip chip-btn">Papildyti</Link>
-        <span className="chip chip-credits"><CreditArt size={18} /> {p.credits.toLocaleString('lt-LT')} kr.</span>
+        <span className="chip chip-credits"><CreditArt size={18} /> <CountUp value={p.credits} suffix=" kr." /></span>
         <form action="/api/auth/logout" method="post"><button className="chip chip-btn" type="submit">Atsijungti</button></form>
       </div>
     </>

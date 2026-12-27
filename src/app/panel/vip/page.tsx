@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { getPanel } from '@/lib/panel';
 import { listVipPlans } from '@/lib/shop';
 import { listTiers } from '@/lib/vip';
-import { untilText } from '@/lib/vip-shared';
+import { INVENTORY_KG, untilText } from '@/lib/vip-shared';
+import { VipNews } from '@/components/vip/VipNews';
 import { AddToCart } from '@/components/cart';
 import { Icon } from '@/components/Icon';
 
@@ -19,6 +20,8 @@ export default async function VipPage() {
         )}
       </div>
 
+      <VipNews />
+
       <div className="tiers">
         {tiers.map((t) => {
           const own = plans.filter((x: any) => x.tier === t.tier);
@@ -29,6 +32,7 @@ export default async function VipPage() {
           const perks = [
             `${t.spins} VIP rato ${t.spins === 1 ? 'prasukimas' : 'prasukimai'} kasdien`,
             `${t.discount}% nuolaida parduotuvėje ir full tune`,
+            ...(INVENTORY_KG[t.tier] ? [`Inventorius ${INVENTORY_KG[t.tier]} kg`] : []),
             'Išskirtiniai VIP giveaway',
             `Discord rolė „${t.name}“`,
             ...(top ? ['Viskas, ką gauna Elite'] : []),

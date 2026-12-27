@@ -34,45 +34,55 @@ function useCart(): CartMap | null {
 
 const count = (c: CartMap) => Object.values(c).reduce((a, b) => a + b, 0);
 
-/** Krepšelis nuvažiuoja nuo mygtuko iki krepšelio viršutinėje juostoje. */
-function driveToBadge(from: HTMLElement) {
+/** Prekės nuotrauka (arba dovana) lanku nuskrenda į krepšelį viršutinėje juostoje. */
+function flyToCart(from: HTMLElement) {
   const target = document.querySelector<HTMLElement>('[data-cart-target]');
   const icon = target?.querySelector('svg');
   if (!target || !icon || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const a = from.getBoundingClientRect();
+  const img = from.closest('.pcard, .modal-box')?.querySelector<HTMLImageElement>('img');
+  const a = (img ?? from).getBoundingClientRect();
   const b = icon.getBoundingClientRect();
-  const size = 34;
-  const car = document.createElement('span');
-  car.className = 'cart-drive rolling';
-  car.appendChild(icon.cloneNode(true));
-  document.body.appendChild(car);
-
-  const x0 = a.left + a.width / 2 - size / 2, y0 = a.top - size + 6;
+  const size = 72;
+  const x0 = a.left + a.width / 2 - size / 2, y0 = a.top + a.height / 2 - size / 2;
   const x1 = b.left + b.width / 2 - size / 2, y1 = b.top + b.height / 2 - size / 2;
-  const dir = x1 >= x0 ? 1 : -1; // žiūri į tą pusę, į kurią važiuoja
-  const at = (x: number, y: number, tilt: number, scale = 1) =>
-    `translate(${x}px, ${y}px) scale(${dir * scale}, ${scale}) rotate(${tilt}deg)`;
-  car.animate(
-    [
-      { transform: at(x0, y0, 0), offset: 0 },
-      { transform: at(x0 - dir * 14, y0, -8), offset: 0.14 }, // įsibėgėja
-      { transform: at(x0 + dir * 56, y0, 4), offset: 0.38 },  // pavažiuoja
-      { transform: at(x1, y1, -14, 0.6), offset: 1 },         // užvažiuoja į viršų
-    ],
-    { duration: 950, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'both' },
-  ).onfinish = () => {
-    car.remove();
-    target.classList.remove('bump');
-    void target.offsetWidth; // paleidžia animaciją iš naujo
-    target.classList.add('bump');
-  };
+  const cx = (x0 + x1) / 2, cy = Math.max(Math.min(y0, y1) - 140, -20); // lanko viršūnė
+  const frames: Keyframe[] = Array.from({ length: 31 }, (_, i) => {
+    const t = i / 30, m = 1 - t;
+    const x = m * m * x0 + 2 * m * t * cx + t * t * x1;
+    const y = m * m * y0 + 2 * m * t * cy + t * t * y1;
+    const scale = t < 0.2 ? 0.6 + t * 3 : 1.2 - (t - 0.2) * 1.2;
+    return { transform: `translate(${x}px, ${y}px) scale(${scale}) rotate(${t * 360}deg)`, offset: t };
+  });
+  // pagrindinis burbulas ir trys „uodegos“ kopijos
+  for (let k = 3; k >= 0; k--) {
+    const fly = document.createElement('span');
+    fly.className = k ? 'cart-fly ghost' : 'cart-fly';
+    if (!k) {
+      if (img?.currentSrc) { const c = document.createElement('img'); c.src = img.currentSrc; c.alt = ''; fly.appendChild(c); }
+      else fly.textContent = from.closest('.tier') ? '👑' : '🎁';
+    }
+    document.body.appendChild(fly);
+    fly.animate(frames, { duration: 850, delay: k * 55, easing: 'cubic-bezier(.5,.05,.4,1)', fill: 'both' }).onfinish = () => {
+      fly.remove();
+      if (k) return;
+      target.classList.remove('bump');
+      void target.offsetWidth; // paleidžia animaciją iš naujo
+      target.classList.add('bump');
+      const ring = document.createElement('span');
+      ring.className = 'cart-ring';
+      ring.style.left = `${x1 + size / 2}px`;
+      ring.style.top = `${y1 + size / 2}px`;
+      document.body.appendChild(ring);
+      setTimeout(() => ring.remove(), 700);
+    };
+  }
 }
 
 export function CartBadge() {
   const n = count(useCart() ?? {});
   return (
     <Link href="/panel/cart" className="chip chip-btn cart-chip" data-cart-target>
-      <CartArt size={18} /> Krepšelis{n > 0 && <b className="chip-n">{n}</b>}
+      <CartArt size={18} /> Krepšelis{n > 0 && <b className="chip-n" key={n}>{n}</b>}
     </Link>
   );
 }
@@ -102,14 +112,14 @@ export function AddToCart({ id, label = 'Į krepšelį', className = '' }: {
         } else c[key] = Math.min((c[key] || 0) + 1, 20);
         write(c);
         burst(e.currentTarget);
-        driveToBadge(e.currentTarget);
+        flyToCart(e.currentTarget);
         cartBar(() => router.push('/panel/cart'));
         setDone((d) => d + 1);
         clearTimeout(timer.current);
         timer.current = setTimeout(() => setDone(0), 1400);
       }}
     >
-      <span className="add-label">{done ? 'Pridėta' : label}</span>
+      <span className="add-label">{done ? '✓ Pridėta' : label}</span>
       {done > 0 && <span className="add-run rolling" key={done}><CartArt size={20} load={1} /></span>}
     </button>
   );

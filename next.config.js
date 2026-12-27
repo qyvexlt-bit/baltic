@@ -4,7 +4,7 @@ const nextConfig = {
   eslint: { ignoreDuringBuilds: true },
   experimental: {
     serverComponentsExternalPackages: ['mysql2'],
-    staleTimes: { dynamic: 20 }, // grįžtant į ką tik matytą puslapį jis rodomas iškart
+    staleTimes: { dynamic: 20, static: 30 }, // grįžtant į ką tik matytą puslapį jis rodomas iškart
   },
 };
 module.exports = nextConfig;

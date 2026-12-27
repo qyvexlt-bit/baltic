@@ -52,3 +52,33 @@ export async function upgradeVip(p: Pool) {
     conn.release();
   }
 }
+
+/** Vienkartinis atnaujinimas: daug geresni rato prizai. */
+export async function upgradePrizes(p: Pool) {
+  const conn = await p.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [lock] = await conn.query(`INSERT IGNORE INTO balticrp_settings (k, v) VALUES ('wheel_v4', '1')`);
+    if ((lock as { affectedRows: number }).affectedRows === 1) {
+      // seni prizai tik išjungiami, admin gali juos vėl įjungti
+      await conn.query(`UPDATE balticrp_wheel_prizes SET enabled = 0`);
+      // [pavadinimas, tipas, kiekis, svoris, kam]
+      const prizes: [string, string, number, number, string][] = [
+        ['Nieko', 'nothing', 0, 150, 'all'], ['2 kr.', 'credits', 2, 340, 'all'], ['5 kr.', 'credits', 5, 200, 'all'],
+        ['Full tune', 'tune', 1, 120, 'all'], ['10 kr.', 'credits', 10, 80, 'all'], ['Vardiniai numeriai', 'plate', 1, 60, 'all'],
+        ['25 kr.', 'credits', 25, 20, 'all'], ['Full tune ×2', 'tune', 2, 25, 'all'], ['50 kr.', 'credits', 50, 5, 'all'],
+        ['Full tune ×3', 'tune', 3, 30, 'legendary'], ['Vardiniai numeriai ×3', 'plate', 3, 20, 'legendary'],
+        ['100 kr. JACKPOT', 'credits', 100, 6, 'legendary'], ['Išskirtinis automobilis', 'manual', 1, 10, 'legendary'],
+        ['250 kr. MEGA JACKPOT', 'credits', 250, 1, 'legendary'],
+      ];
+      await conn.query(`INSERT INTO balticrp_wheel_prizes (label, kind, amount, weight, tier, sort) VALUES ?`,
+        [prizes.map((x, i) => [...x, i + 1])]);
+    }
+    await conn.commit();
+  } catch (e) {
+    await conn.rollback().catch(() => {});
+    throw e;
+  } finally {
+    conn.release();
+  }
+}

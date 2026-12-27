@@ -8,7 +8,8 @@ import { RANK, untilText } from '@/lib/vip-shared';
 import { Icon } from '@/components/Icon';
 import { Wheel } from '@/components/vip/Wheel';
 import { JoinButton, VanityPlate } from '@/components/vip/ClubForms';
-import { doResetSpins } from '../../actions';
+import { VipNews } from '@/components/vip/VipNews';
+import { INVENTORY_KG } from '@/lib/vip-shared';
 
 export default async function Club() {
   const p = await getPanel();
@@ -39,11 +40,12 @@ export default async function Club() {
         <Link className="btn btn-ghost btn-sm" href="/panel/vip">Pratęsti</Link>
       </div>
 
+      <VipNews />
+
       <div className="club-grid">
         <section className="card pad2">
           <h4>VIP ratas</h4>
-          <Wheel prizes={prizes} left={p.tier.spins - used} total={p.tier.spins} />
-          {p.user.staff === 'dev' && <form action={doResetSpins} className="dev-reset"><button className="btn btn-ghost btn-sm">Atstatyti sukimus (tik dev)</button></form>}
+          <Wheel prizes={prizes} left={p.tier.spins - used} total={p.tier.spins} color={p.tier.color} />
           {spins.length > 0 && (
             <ul className="plain">{spins.map((s: any, i: number) => <li key={i}><span>{s.prize_label}</span><small className="muted">{fmtDate(s.created_at)}</small></li>)}</ul>
           )}
@@ -79,6 +81,7 @@ export default async function Club() {
             <ul className="plain">
               <li><span>{p.tier.discount}% nuolaida pritaikoma krepšelyje</span><Link className="lnk" href="/panel/shop">Parduotuvė</Link></li>
               <li><span>{perks.tunes > 0 ? `Nemokamas full tune: ${perks.tunes}×` : `Full tune su ${p.tier.discount}% nuolaida`}</span><Link className="lnk" href="/panel/vehicles">Garažas</Link></li>
+              <li><span>Inventorius žaidime: {INVENTORY_KG[p.tier.tier] ?? 30} kg</span></li>
               <li><span>Discord rolė suteikiama automatiškai per kelias minutes</span></li>
             </ul>
           </section>

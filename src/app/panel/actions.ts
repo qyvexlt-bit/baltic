@@ -1,7 +1,7 @@
 'use server';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
-import { joinGiveaway, resetSpins, spinWheel, useVanityPlate } from '@/lib/vip';
+import { joinGiveaway, spinWheel, useVanityPlate } from '@/lib/vip';
 import { CHAR_COOKIE, getPanel } from '@/lib/panel';
 import { checkout, createCustomPaymentCode, createPaymentCode, fullTune, reportPaid } from '@/lib/shop';
 
@@ -80,11 +80,4 @@ export async function doJoinGiveaway(id: number) {
   const r = await joinGiveaway(u.id, u.identifier, u.name, Number(id));
   revalidatePath('/panel/vip/club');
   return r;
-}
-
-export async function doResetSpins() {
-  const p = await getPanel();
-  if (p.user.staff !== 'dev' || !p.active) return;
-  await resetSpins(p.active.identifier);
-  revalidatePath('/panel/vip/club');
 }

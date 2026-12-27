@@ -1,5 +1,6 @@
 import './globals.css';
 import { GameBridge } from '@/components/GameBridge';
+import { Motion } from '@/components/Motion';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -14,6 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className="bg-fx" aria-hidden />
         {children}
         <GameBridge />
+        <Motion />
       </body>
     </html>
   );

@@ -1,6 +1,8 @@
 /** VIP taisyklės, kurias naudoja ir serveris, ir naršyklė. */
 export const LIFETIME = 2147483647; // didžiausia reikšmė, telpanti į INT stulpelį
 export const RANK: Record<string, number> = { elite: 1, legendary: 2 };
+/** Inventoriaus talpa žaidime (kg). Tie patys skaičiai yra fivem/balticrp_vipweight/server.lua. */
+export const INVENTORY_KG: Record<string, number> = { elite: 35, legendary: 40 };
 
 export const discounted = (price: number, pct: number) => Math.ceil((price * (100 - pct)) / 100);
 export const isLifetime = (expires: number) => expires >= LIFETIME - 86400;

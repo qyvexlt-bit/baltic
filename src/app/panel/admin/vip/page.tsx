@@ -11,9 +11,10 @@ import { PanelTabs } from '@/components/admin/PanelTabs';
 import { Avatar, PageHead } from '@/components/admin/Parts';
 import { GiveVip, GiveawayForm, TierForm } from '@/components/vip/AdminForms';
 import { deleteGiveawayAction, drawGiveawayAction, removeVipAction } from '../actions';
+import { doResetSpins } from '../dev-actions';
 
 export default async function Page() {
-  await requirePanelAdmin();
+  const { user } = await requirePanelAdmin();
   const [tiers, vips, giveaways, people] = await Promise.all([
     listTiers(), activeVips(), listGiveaways(),
     query<any>(`SELECT identifier, firstname, lastname FROM \`${cfg.t.users}\` ORDER BY last_seen DESC LIMIT 1000`).catch(() => []),
@@ -55,6 +56,16 @@ export default async function Page() {
             ))}
           </div>
         </>) },
+        ...(user.staff === 'dev' ? [{ id: 'dev', label: 'Dev', content: (
+          <form action={doResetSpins} className="card pad2 club-form dev-reset">
+            <h4>Atstatyti rato sukimus</h4>
+            <p className="muted small">Grąžina pasirinkto personažo šiandienos sukimus testavimui. Šį skirtuką mato tik dev.</p>
+            <select className="input" name="identifier" aria-label="Personažas" required>
+              {people.map((u: any) => <option key={u.identifier} value={u.identifier}>{u.firstname} {u.lastname}</option>)}
+            </select>
+            <button className="btn btn-primary">Atstatyti sukimus</button>
+          </form>
+        ) }] : []),
       ]} />
     </>
   );
