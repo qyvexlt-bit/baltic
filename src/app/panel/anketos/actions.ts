@@ -1,39 +1,90 @@
 'use server';
 import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
 import { query } from '@/lib/db';
 import { getPanel, requirePanelAdmin } from '@/lib/panel';
-import { ensureForms, lines, BANNER, type Form } from '@/lib/forms';
+import { ensureForms, BANNER, type Form } from '@/lib/forms';
+import { parseQuestions } from '@/lib/form-shared';
 import { uploadImage } from '../admin/actions';
 
-export async function apply(fd: FormData) {
+const ADMIN = '/panel/admin/anketos';
+const text = (fd: FormData, k: string, max: number) => String(fd.get(k) || '').trim().slice(0, max);
+
+export type ApplyState = { ok?: boolean; error?: string };
+
+export async function apply(_: ApplyState, fd: FormData): Promise<ApplyState> {
   const p = await getPanel();
   await ensureForms();
   const [f] = await query<Form>(`SELECT * FROM balticrp_forms WHERE id=? AND is_open=1`, [Number(fd.get('id'))]);
-  if (!f) redirect('/panel/anketos');
-  const answers = lines(f.questions).map((q, i) => [q, String(fd.get(`q${i}`) || '').trim().slice(0, 1500)]);
-  if (answers.some(([, a]) => !a)) redirect(`/panel/anketos/${f.slug}`);
+  if (!f) return { error: 'Ši anketa jau uždaryta.' };
+  const answers: string[][] = [];
+  for (const [i, q] of parseQuestions(f.questions).entries()) {
+    const a = text(fd, `q${i}`, 1500);
+    if (!a) return { error: `Neatsakytas klausimas: ${q.text}` };
+    if (a.length < q.min) return { error: `Per trumpas atsakymas (bent ${q.min} simb.): ${q.text}` };
+    if (q.type === 'choice' && !q.options.includes(a)) return { error: `Pasirink variantą: ${q.text}` };
+    answers.push([q.text, a]);
+  }
   const uid = p.user.discordId;
-  await query(`INSERT INTO balticrp_applications (form_id,discord_id,name,answers) SELECT ?,?,?,? FROM DUAL
-    WHERE NOT EXISTS (SELECT 1 FROM balticrp_applications WHERE form_id=? AND discord_id=? AND status='pending')`,
-    [f.id, uid, p.user.globalName || p.user.username, JSON.stringify(answers), f.id, uid]);
-  redirect('/panel/anketos?sent=1');
+  const res: any = await query(`INSERT INTO balticrp_applications (form_id,discord_id,name,answers) SELECT ?,?,?,? FROM DUAL
+    WHERE NOT EXISTS (SELECT 1 FROM balticrp_applications WHERE form_id=? AND discord_id=?
+      AND (status='pending' OR (status='rejected' AND decided_at > NOW() - INTERVAL ? DAY)))`,
+    [f.id, uid, (p.user.globalName || p.user.username).slice(0, 80), JSON.stringify(answers), f.id, uid, f.cooldown_days]);
+  if (!res.affectedRows) return { error: 'Šiuo metu šios anketos siųsti negali: ji jau laukia sprendimo arba dar galioja laukimo laikas.' };
+  revalidatePath('/panel/anketos');
+  return { ok: true };
+}
+
+export async function withdraw(fd: FormData) {
+  const p = await getPanel();
+  await ensureForms();
+  await query(`DELETE FROM balticrp_applications WHERE id=? AND discord_id=? AND status='pending'`, [Number(fd.get('id')), p.user.discordId]);
+  redirect('/panel/anketos?m=withdrawn');
+}
+
+export async function decide(fd: FormData) {
+  const { user } = await requirePanelAdmin();
+  await ensureForms();
+  const id = Number(fd.get('id'));
+  const status = String(fd.get('status'));
+  const reason = text(fd, 'reason', 600);
+  const note = text(fd, 'note', 1000);
+  if (status === 'note') {
+    await query(`UPDATE balticrp_applications SET note=? WHERE id=?`, [note || null, id]);
+    redirect(`${ADMIN}/${id}?m=note`);
+  }
+  if (status === 'pending') {
+    await query(`UPDATE balticrp_applications SET status='pending',reason=NULL,decided_by=NULL,decided_at=NULL,notified=0 WHERE id=?`, [id]);
+    redirect(`${ADMIN}/${id}?m=reopened`);
+  }
+  if (status !== 'accepted' && status !== 'rejected') redirect(ADMIN);
+  const res: any = await query(`UPDATE balticrp_applications SET status=?,reason=?,note=?,decided_by=?,decided_at=NOW(),notified=0 WHERE id=? AND status='pending'`,
+    [status, reason || null, note || null, (user.globalName || user.username).slice(0, 80), id]);
+  if (!res.affectedRows) redirect(`${ADMIN}/${id}?m=taken`);
+  const [next] = await query<{ id: number }>(`SELECT id FROM balticrp_applications WHERE status='pending' ORDER BY id LIMIT 1`);
+  redirect(next ? `${ADMIN}/${next.id}?m=next` : `${ADMIN}?m=done`);
 }
 
 export async function saveForm(fd: FormData) {
   await requirePanelAdmin();
-  const text = (k: string, max: number) => String(fd.get(k) || '').trim().slice(0, max);
-  let banner = text('banner', 2_000_000);
+  await ensureForms();
+  const id = Number(fd.get('id'));
+  const title = text(fd, 'title', 80);
+  const questions = parseQuestions(text(fd, 'questions', 20000));
+  if (!title || !questions.length) redirect(`${ADMIN}/formos?m=empty`);
+  let banner = text(fd, 'banner', 2_000_000);
   if (banner.startsWith('data:')) banner = (await uploadImage(banner)) || BANNER;
-  await query(`UPDATE balticrp_forms SET title=?,description=?,questions=?,banner=?,is_open=? WHERE id=?`,
-    [text('title', 80), text('description', 300), lines(text('questions', 3000)).slice(0, 15).join('\n'), banner || BANNER, fd.get('is_open') ? 1 : 0, Number(fd.get('id'))]);
-  redirect('/panel/admin/anketos?m=saved');
+  const vals = [title, text(fd, 'description', 300), JSON.stringify(questions), banner || BANNER, fd.get('is_open') ? 1 : 0,
+    Math.max(0, Math.min(365, Math.floor(Number(fd.get('cooldown_days')) || 0)))];
+  if (id) await query(`UPDATE balticrp_forms SET title=?,description=?,questions=?,banner=?,is_open=?,cooldown_days=? WHERE id=?`, [...vals, id]);
+  else await query(`INSERT INTO balticrp_forms (title,description,questions,banner,is_open,cooldown_days,slug) VALUES (?,?,?,?,?,?,?)`, [...vals, `a-${Date.now().toString(36)}`]);
+  redirect(`${ADMIN}/formos?m=saved`);
 }
 
-export async function decide(fd: FormData) {
+export async function deleteForm(fd: FormData) {
   await requirePanelAdmin();
+  await ensureForms();
   const id = Number(fd.get('id'));
-  const ok = fd.get('status') === 'accepted';
-  const res: any = await query(`UPDATE balticrp_applications SET status=? WHERE id=? AND status='pending'`, [ok ? 'accepted' : 'rejected', id]);
-  if (!res.affectedRows) redirect('/panel/admin/anketos');
-  redirect('/panel/admin/anketos?m=done');
+  const res: any = await query(`DELETE FROM balticrp_forms WHERE id=? AND NOT EXISTS (SELECT 1 FROM balticrp_applications WHERE form_id=?)`, [id, id]);
+  redirect(`${ADMIN}/formos?m=${res.affectedRows ? 'deleted' : 'used'}`);
 }

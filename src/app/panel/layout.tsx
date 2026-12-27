@@ -1,5 +1,6 @@
 import { cfg, STAFF_NAME } from '@/lib/config';
 import { query } from '@/lib/db';
+import { ensureForms } from '@/lib/forms';
 import { getPanel } from '@/lib/panel';
 import { getOnline } from '@/lib/online';
 import { avatarUrl } from '@/lib/discord';
@@ -27,12 +28,15 @@ async function Online() {
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const p = await getPanel();
   const isAdmin = p.user.role === 'admin';
-  let pendingPay = 0, pendingItems = 0;
+  let pendingPay = 0, pendingItems = 0, pendingApps = 0;
   if (isAdmin) {
     const [r] = await query<{ pay: string; items: string }>(
       `SELECT (SELECT COUNT(*) FROM balticrp_payment_codes WHERE status = 'pending') pay,
               (SELECT COUNT(*) FROM balticrp_order_items WHERE status = 'pending') items`);
     pendingPay = Number(r.pay); pendingItems = Number(r.items);
+    await ensureForms();
+    const [f] = await query<{ c: string }>(`SELECT COUNT(*) c FROM balticrp_applications WHERE status = 'pending'`);
+    pendingApps = Number(f.c);
   }
 
   const sections: NavSection[] = [
@@ -71,7 +75,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         { href: '/panel/admin', label: 'Apžvalga', emoji: 'staff', exact: true },
         { href: '/panel/admin/payments', label: 'Apmokėjimai', emoji: 'success', badge: pendingPay },
         { href: '/panel/admin/orders', label: 'Užsakymai', emoji: 'claim', badge: pendingItems },
-        { href: '/panel/admin/anketos', label: 'Anketos', emoji: 'report' },
+        { href: '/panel/admin/anketos', label: 'Anketos', emoji: 'report', badge: pendingApps },
       ] },
       { title: 'Admin • Parduotuvė', items: [
         { href: '/panel/admin/products', label: 'Prekės', emoji: 'ticket' },

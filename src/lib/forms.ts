@@ -1,6 +1,6 @@
 import { query } from './db';
 
-export type Form = { id: number; slug: string; title: string; description: string; banner: string; questions: string; is_open: number };
+export type Form = { id: number; slug: string; title: string; description: string; banner: string; questions: string; is_open: number; cooldown_days: number };
 export const BANNER = '/anketos/banner.jpg';
 export const lines = (s: string) => s.split('\n').map((q) => q.trim()).filter(Boolean);
 
@@ -13,6 +13,15 @@ export function ensureForms() {
       name VARCHAR(80) NOT NULL, answers TEXT NOT NULL, status ENUM('pending','accepted','rejected') NOT NULL DEFAULT 'pending',
       notified TINYINT NOT NULL DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, KEY (form_id), KEY (discord_id)) CHARSET=utf8mb4`);
+    for (const [table, col, type] of [
+      ['balticrp_forms', 'cooldown_days', 'INT NOT NULL DEFAULT 0'],
+      ['balticrp_applications', 'reason', 'VARCHAR(600) DEFAULT NULL'],
+      ['balticrp_applications', 'note', 'VARCHAR(1000) DEFAULT NULL'],
+      ['balticrp_applications', 'decided_by', 'VARCHAR(80) DEFAULT NULL'],
+      ['balticrp_applications', 'decided_at', 'DATETIME DEFAULT NULL'],
+    ]) await query(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`).catch((e) => { if (e?.code !== 'ER_DUP_FIELDNAME') throw e; });
+    // pavyzdinės anketos įrašomos tik į tuščią lentelę, kad ištrintos negrįžtų
+    if ((await query(`SELECT id FROM balticrp_forms LIMIT 1`)).length) return;
     const q = ['Vardas, pavardė ir amžius (IC)', 'Kiek tau metų (OOC)?', 'Kokią RP patirtį turi?', 'Kodėl nori šios pozicijos?', 'Kiek valandų per savaitę gali skirti?'].join('\n');
     for (const [slug, title, desc] of [
       ['gauja', 'Gaujos bosas', 'Vadovauk gaujai ir kurk istorijas gatvėse.'],

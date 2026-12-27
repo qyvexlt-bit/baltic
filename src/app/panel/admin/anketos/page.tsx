@@ -1,49 +1,53 @@
+import Link from 'next/link';
 import { query } from '@/lib/db';
 import { requirePanelAdmin } from '@/lib/panel';
 import { ensureForms, type Form } from '@/lib/forms';
-import { ImageUpload } from '@/components/ImageUpload';
-import { decide, saveForm } from '../../anketos/actions';
+import { STATUS, when } from '@/lib/form-shared';
 
-const MSG: Record<string, string> = { saved: 'Anketa išsaugota.', done: 'Sprendimas išsaugotas. Botas netrukus išsiųs DM.' };
+type Row = { id: number; name: string; title: string; status: string; sent: number; decided_by: string | null };
 
-export default async function Page({ searchParams }: { searchParams: { m?: string } }) {
+export default async function Page({ searchParams }: { searchParams: { s?: string; f?: string; q?: string; m?: string } }) {
   await requirePanelAdmin();
   await ensureForms();
-  const forms = await query<Form>(`SELECT * FROM balticrp_forms ORDER BY id`);
-  const apps = await query<{ id: number; name: string; discord_id: string; answers: string; title: string }>(
-    `SELECT a.id,a.name,a.discord_id,a.answers,f.title FROM balticrp_applications a JOIN balticrp_forms f ON f.id=a.form_id WHERE a.status='pending' ORDER BY a.id LIMIT 100`);
+  const s = ['pending', 'accepted', 'rejected', 'all'].includes(searchParams.s || '') ? searchParams.s! : 'pending';
+  const f = Number(searchParams.f) || 0;
+  const q = String(searchParams.q || '').trim().slice(0, 60);
+  const forms = await query<Form>(`SELECT id,title FROM balticrp_forms ORDER BY id`);
+  const counts = Object.fromEntries((await query<{ status: string; c: string }>(`SELECT status,COUNT(*) c FROM balticrp_applications GROUP BY status`)).map((r) => [r.status, Number(r.c)]));
+  const where: string[] = [], args: unknown[] = [];
+  if (s !== 'all') { where.push('a.status=?'); args.push(s); }
+  if (f) { where.push('a.form_id=?'); args.push(f); }
+  if (q) { where.push('(a.name LIKE ? OR a.discord_id=?)'); args.push(`%${q}%`, q); }
+  const rows = await query<Row>(
+    `SELECT a.id,a.name,f.title,a.status,a.decided_by,UNIX_TIMESTAMP(a.created_at) sent FROM balticrp_applications a JOIN balticrp_forms f ON f.id=a.form_id
+     ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY a.id ${s === 'pending' ? 'ASC' : 'DESC'} LIMIT 100`, args);
+  const tab = (k: string, label: string) => (
+    <Link className={`btn btn-sm ${s === k ? 'btn-primary' : 'btn-ghost'}`} href={{ query: { s: k, ...(f && { f }), ...(q && { q }) } }}>{label}</Link>
+  );
   return (
     <div className="an-narrow">
-      <div className="page-head"><h1>Anketų valdymas</h1></div>
-      {searchParams.m && MSG[searchParams.m] && <div className="alert an-ok">{MSG[searchParams.m]}</div>}
-      <h3>Laukia sprendimo ({apps.length})</h3>
-      {!apps.length && <p className="muted">Naujų anketų nėra.</p>}
-      {apps.map((a) => (
-        <details key={a.id} className="card pad">
-          <summary><b>{a.name}</b> <span className="muted">{a.title}, Discord ID {a.discord_id}</span></summary>
-          {(JSON.parse(a.answers) as string[][]).map(([q, v], i) => <div key={i} className="an-qa"><small>{q}</small><p>{v}</p></div>)}
-          <form action={decide} className="an-btns">
-            <input type="hidden" name="id" value={a.id} />
-            <button className="btn btn-primary" name="status" value="accepted">Priimti</button>
-            <button className="btn btn-danger" name="status" value="rejected">Atmesti</button>
-          </form>
-        </details>
-      ))}
-      <h3 className="an-h">Redaguoti anketas</h3>
-      {forms.map((f) => (
-        <details key={f.id} className="card pad">
-          <summary><b>{f.title}</b> <span className={`badge ${f.is_open ? 'ok' : 'bad'}`}>{f.is_open ? 'Atidaryta' : 'Uždaryta'}</span></summary>
-          <form action={saveForm} className="an-form">
-            <input type="hidden" name="id" value={f.id} />
-            <label className="fld"><span>Pavadinimas</span><input className="input" name="title" defaultValue={f.title} required /></label>
-            <label className="fld"><span>Aprašymas</span><input className="input" name="description" defaultValue={f.description} /></label>
-            <label className="fld"><span>Klausimai (vienas eilutėje)</span><textarea className="input" name="questions" rows={7} defaultValue={f.questions} required /></label>
-            <ImageUpload name="banner" label="Banner" value={f.banner} />
-            <label><input type="checkbox" name="is_open" defaultChecked={!!f.is_open} /> Priimti naujas anketas</label>
-            <button className="btn btn-primary">Išsaugoti</button>
-          </form>
-        </details>
-      ))}
+      <div className="page-head"><h1>Anketos</h1><Link className="btn btn-ghost btn-sm" href="/panel/admin/anketos/formos">Kurti ir redaguoti anketas</Link></div>
+      {searchParams.m === 'done' && <div className="alert ok">Sprendimas išsaugotas. Laukiančių anketų nebeliko.</div>}
+      <div className="an-row">
+        {tab('pending', `Laukia (${counts.pending || 0})`)}{tab('accepted', `Priimtos (${counts.accepted || 0})`)}{tab('rejected', `Atmestos (${counts.rejected || 0})`)}{tab('all', 'Visos')}
+      </div>
+      <form className="an-row">
+        <input type="hidden" name="s" value={s} />
+        <input className="input" style={{ flex: 1, width: 'auto' }} name="q" defaultValue={q} placeholder="Vardas arba Discord ID" />
+        <select className="input" style={{ width: 'auto' }} name="f" defaultValue={f || ''}>
+          <option value="">Visos pozicijos</option>{forms.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+        </select>
+        <button className="btn btn-ghost">Ieškoti</button>
+      </form>
+      <div className="an-list">
+        {rows.map((a) => (
+          <Link key={a.id} className="card an-item" href={`/panel/admin/anketos/${a.id}`}>
+            <span><b>{a.name}</b> <small>{a.title}, {when(a.sent)}{a.decided_by ? `, sprendė ${a.decided_by}` : ''}</small></span>
+            <span className={`badge ${STATUS[a.status][0]}`}>{STATUS[a.status][1]}</span>
+          </Link>
+        ))}
+        {!rows.length && <p className="muted">Anketų pagal šiuos filtrus nėra.</p>}
+      </div>
     </div>
   );
 }
