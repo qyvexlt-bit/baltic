@@ -2,7 +2,7 @@ import { INVENTORY_KG } from '@/lib/vip-shared';
 
 const NEWS = [
   { icon: '🎒', title: 'Didesnis inventorius', text: `Elite – ${INVENTORY_KG.elite} kg, Legenda – ${INVENTORY_KG.legendary} kg.` },
-  { icon: '🎁', title: 'Geresni rato prizai', text: 'Mažiau tuščių sukimų, daugiau kreditų ir full tune. Legendai – iki 250 kr.' },
+  { icon: '🎁', title: 'Geresni rato prizai', text: 'Kreditų prizai nuo 100 kr., Legendai – iki 250 kr. Full tune ir numerių – iki 2.' },
   { icon: '🎡', title: 'Naujas rato sukimas', text: 'Nauja sukimosi ir laimėjimo animacija.' },
 ];
 

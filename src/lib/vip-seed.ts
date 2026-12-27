@@ -82,3 +82,30 @@ export async function upgradePrizes(p: Pool) {
     conn.release();
   }
 }
+
+/** Vienkartinis atnaujinimas: kreditai nuo 100, full tune ir numerių daugiausia 2. */
+export async function upgradeBigPrizes(p: Pool) {
+  const conn = await p.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [lock] = await conn.query(`INSERT IGNORE INTO balticrp_settings (k, v) VALUES ('wheel_v5', '1')`);
+    if ((lock as { affectedRows: number }).affectedRows === 1) {
+      await conn.query(`UPDATE balticrp_wheel_prizes SET enabled = 0`);
+      // [pavadinimas, tipas, kiekis, svoris, kam]; kreditai reti, kad ratas neišdalintų daugiau, nei kainuoja VIP
+      const prizes: [string, string, number, number, string][] = [
+        ['Nieko', 'nothing', 0, 505, 'all'], ['Full tune', 'tune', 1, 220, 'all'], ['100 kr.', 'credits', 100, 25, 'all'],
+        ['Vardiniai numeriai', 'plate', 1, 140, 'all'], ['Full tune ×2', 'tune', 2, 60, 'all'], ['150 kr.', 'credits', 150, 7, 'all'],
+        ['Vardiniai numeriai ×2', 'plate', 2, 40, 'all'], ['200 kr. JACKPOT', 'credits', 200, 3, 'all'],
+        ['Išskirtinis automobilis', 'manual', 1, 10, 'legendary'], ['250 kr. MEGA JACKPOT', 'credits', 250, 2, 'legendary'],
+      ];
+      await conn.query(`INSERT INTO balticrp_wheel_prizes (label, kind, amount, weight, tier, sort) VALUES ?`,
+        [prizes.map((x, i) => [...x, i + 1])]);
+    }
+    await conn.commit();
+  } catch (e) {
+    await conn.rollback().catch(() => {});
+    throw e;
+  } finally {
+    conn.release();
+  }
+}

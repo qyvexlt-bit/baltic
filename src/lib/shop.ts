@@ -5,7 +5,8 @@ import { cfg } from './config';
 import { pool, query, ensureSchema } from './db';
 import { joaat } from './vehicles';
 import { CREDITS_PER_EUR, creditsError, creditsToEur } from './credits';
-import { LIFETIME, RANK, discounted, isLifetime } from './vip-shared';
+import { DISCORD_ID, LIFETIME, RANK, discounted, isLifetime } from './vip-shared';
+import { createGift } from './gifts';
 
 const T = cfg.t;
 
@@ -80,7 +81,7 @@ function plate(): string {
   return cfg.plateFormat.split('').map((c) => (c === '#' ? String(randomInt(10)) : c === 'X' ? L[randomInt(L.length)] : c)).join('');
 }
 
-async function uniquePlate(conn: PoolConnection): Promise<string> {
+export async function uniquePlate(conn: PoolConnection): Promise<string> {
   for (let i = 0; i < 30; i++) {
     const p = plate();
     const [r] = await conn.query(`SELECT 1 FROM \`${T.ownedVehicles}\` WHERE plate = ? LIMIT 1`, [p]);
@@ -149,8 +150,11 @@ export async function listPackages() {
 /* ---------------- pirkimas ---------------- */
 export type Result = { ok: true; message: string } | { ok: false; message: string };
 
-export async function checkout(discordId: string, identifier: string, charName: string, cart: { id: number; qty: number }[], vipId?: number): Promise<Result> {
+export async function checkout(discordId: string, identifier: string, charName: string, cart: { id: number; qty: number }[], vipId?: number, giftTo?: string): Promise<Result> {
   await ensureSchema();
+  if (giftTo !== undefined && (!DISCORD_ID.test(giftTo) || giftTo === discordId)) {
+    return { ok: false, message: giftTo === discordId ? 'Sau dovanoti negalima.' : 'Neteisingas draugo Discord ID.' };
+  }
   const items = cart.filter((c) => Number.isInteger(c.id) && Number.isInteger(c.qty) && c.qty >= 1 && c.qty <= 20);
   if (!items.length && !vipId) return { ok: false, message: 'Krepšelis tuščias.' };
   const prods = await listProducts({ ids: items.map((i) => i.id) });
@@ -162,7 +166,7 @@ export async function checkout(discordId: string, identifier: string, charName: 
   if (vipId && !plan) return { ok: false, message: 'VIP planas nebeparduodamas. Išimk jį iš krepšelio.' };
   // „visam laikui“ negalima netyčia prarasti ar nusipirkti antrą kartą
   const current = await getVip(identifier);
-  if (plan && current && isLifetime(current.expires) && !((RANK[plan.tier] ?? 0) > (RANK[current.tier] ?? 0) && Number(plan.days) === 0)) {
+  if (!giftTo && plan && current && isLifetime(current.expires) && !((RANK[plan.tier] ?? 0) > (RANK[current.tier] ?? 0) && Number(plan.days) === 0)) {
     return { ok: false, message: 'Tavo VIP galioja visam laikui. Galima tik pereiti į aukštesnį lygį visam laikui.' };
   }
   const off = await vipDiscount(identifier);
@@ -178,6 +182,25 @@ export async function checkout(discordId: string, identifier: string, charName: 
     }
     const [ord] = await conn.query(`INSERT INTO balticrp_orders (discord_id, identifier, char_name, total) VALUES (?, ?, ?, ?)`, [discordId, identifier, charName, total]);
     const orderId = (ord as any).insertId;
+    if (giftTo) {
+      // nieko nepristatom: draugas atsiims prisijungęs
+      await createGift(conn, discordId, charName, giftTo, {
+        products: items.map((it) => { const p = byId.get(it.id)!; return { id: p.id, name: p.name, type: p.type, model: p.model, qty: it.qty }; }),
+        vip: plan ? { name: plan.name, tier: plan.tier, days: Number(plan.days), plates: Number(plan.plates), tunes: Number(plan.tunes), price: Number(plan.price) } : undefined,
+      });
+      const lines = [
+        ...items.map((it) => ({ name: byId.get(it.id)!.name, qty: it.qty, price: unit(it.id), pid: it.id as number | null })),
+        ...(plan ? [{ name: `VIP ${plan.name}`, qty: 1, price: Number(plan.price), pid: null }] : []),
+      ];
+      for (const l of lines) {
+        await conn.query(
+          `INSERT INTO balticrp_order_items (order_id, product_id, name, kind, qty, price, status, info) VALUES (?, ?, ?, 'gift', ?, ?, 'delivered', ?)`,
+          [orderId, l.pid, l.name, l.qty, l.price, `Dovana → ${giftTo}`]);
+        if (l.pid) await conn.query(`UPDATE balticrp_shop_products SET sold = sold + ? WHERE id = ?`, [l.qty, l.pid]);
+      }
+      await conn.commit();
+      return { ok: true, message: `Nuskaičiuota ${total} kr. Dovana išsiųsta: draugas ją pamatys prisijungęs.` };
+    }
     for (const it of items) {
       const p = byId.get(it.id)!;
       const plates: string[] = [];
@@ -221,7 +244,10 @@ export async function checkout(discordId: string, identifier: string, charName: 
 /* ---------------- papildymo kodai ---------------- */
 type CodeResult = Result & { code?: string };
 
-async function insertPaymentCode(discordId: string, identifier: string, charName: string, credits: number, bonus: number, priceEur: number): Promise<CodeResult> {
+async function insertPaymentCode(discordId: string, identifier: string, charName: string, credits: number, bonus: number, priceEur: number, giftTo?: string): Promise<CodeResult> {
+  if (giftTo !== undefined && (!DISCORD_ID.test(giftTo) || giftTo === discordId)) {
+    return { ok: false, message: giftTo === discordId ? 'Sau dovanoti negalima.' : 'Neteisingas draugo Discord ID.' };
+  }
   const open = await query<{ c: string }>(`SELECT COUNT(*) c FROM balticrp_payment_codes WHERE discord_id = ? AND status = 'pending'`, [discordId]);
   if (Number(open[0].c) >= 5) return { ok: false, message: 'Turi per daug neapmokėtų kodų. Apmokėk arba palauk, kol administracija juos atmes.' };
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -229,8 +255,8 @@ async function insertPaymentCode(discordId: string, identifier: string, charName
     const code = 'BRP-' + Array.from({ length: 6 }, () => A[randomInt(A.length)]).join('');
     try {
       await query(
-        `INSERT INTO balticrp_payment_codes (code, discord_id, identifier, char_name, credits, bonus, price_eur) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [code, discordId, identifier, charName, credits, bonus, priceEur]);
+        `INSERT INTO balticrp_payment_codes (code, discord_id, identifier, char_name, credits, bonus, price_eur, gift_to) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [code, discordId, identifier, charName, credits, bonus, priceEur, giftTo ?? null]);
       return { ok: true, message: 'Kodas sukurtas.', code };
     } catch (e: any) {
       if (e?.code !== 'ER_DUP_ENTRY') throw e;
@@ -239,19 +265,19 @@ async function insertPaymentCode(discordId: string, identifier: string, charName
   return { ok: false, message: 'Nepavyko sukurti kodo.' };
 }
 
-export async function createPaymentCode(discordId: string, identifier: string, charName: string, packageId: number): Promise<CodeResult> {
+export async function createPaymentCode(discordId: string, identifier: string, charName: string, packageId: number, giftTo?: string): Promise<CodeResult> {
   await ensureSchema();
   const pk = await query<any>(`SELECT ROUND(price_eur * ${CREDITS_PER_EUR}) AS credits, 0 AS bonus, price_eur FROM balticrp_credit_packages WHERE id = ? AND enabled = 1`, [packageId]);
   if (!pk[0]) return { ok: false, message: 'Paketas nerastas.' };
-  return insertPaymentCode(discordId, identifier, charName, pk[0].credits, pk[0].bonus, pk[0].price_eur);
+  return insertPaymentCode(discordId, identifier, charName, pk[0].credits, pk[0].bonus, pk[0].price_eur, giftTo);
 }
 
 /** Savo dydžio paketas. Kiekis tikrinamas serveryje, kainą skaičiuoja tik serveris. */
-export async function createCustomPaymentCode(discordId: string, identifier: string, charName: string, credits: number): Promise<CodeResult> {
+export async function createCustomPaymentCode(discordId: string, identifier: string, charName: string, credits: number, giftTo?: string): Promise<CodeResult> {
   await ensureSchema();
   const error = creditsError(credits);
   if (error) return { ok: false, message: error };
-  return insertPaymentCode(discordId, identifier, charName, credits, 0, creditsToEur(credits));
+  return insertPaymentCode(discordId, identifier, charName, credits, 0, creditsToEur(credits), giftTo);
 }
 
 /** Žaidėjas paspaudė „Apmokėjau“. Kreditų tai neįskaito: mokėjimą vis tiek tikrina administracija. */
@@ -269,15 +295,16 @@ export async function markPaid(code: string, adminId: string): Promise<Result> {
   const conn = await pool().getConnection();
   try {
     await conn.beginTransaction();
-    const [rows] = await conn.query(`SELECT identifier, credits, bonus, status FROM balticrp_payment_codes WHERE code = ? FOR UPDATE`, [code]);
+    const [rows] = await conn.query(`SELECT discord_id, identifier, char_name, credits, bonus, status, gift_to FROM balticrp_payment_codes WHERE code = ? FOR UPDATE`, [code]);
     const r = (rows as any[])[0];
     if (!r) { await conn.rollback(); return { ok: false, message: 'Kodas nerastas.' }; }
     if (r.status !== 'pending') { await conn.rollback(); return { ok: false, message: 'Kodas jau apdorotas.' }; }
     const add = Number(r.credits) + Number(r.bonus);
-    await addCredits(conn, r.identifier, add);
+    if (r.gift_to) await createGift(conn, r.discord_id, r.char_name || 'Draugas', r.gift_to, { credits: add });
+    else await addCredits(conn, r.identifier, add);
     await conn.query(`UPDATE balticrp_payment_codes SET status = 'paid', paid_at = NOW(), handled_by = ? WHERE code = ?`, [adminId, code]);
     await conn.commit();
-    return { ok: true, message: `Įskaityta ${add} kr.` };
+    return { ok: true, message: r.gift_to ? `Dovana (${add} kr.) išsiųsta draugui.` : `Įskaityta ${add} kr.` };
   } catch (e) {
     await conn.rollback().catch(() => {});
     console.error(e);

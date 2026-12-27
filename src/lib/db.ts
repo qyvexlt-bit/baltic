@@ -1,6 +1,6 @@
 import mysql, { Pool, RowDataPacket } from 'mysql2/promise';
 import { cfg } from './config';
-import { seedVip, upgradePrizes, upgradeVip } from './vip-seed';
+import { seedVip, upgradeBigPrizes, upgradePrizes, upgradeVip } from './vip-seed';
 
 const g = globalThis as unknown as { __brpPool?: Pool; __brpSchema?: Promise<void> };
 
@@ -58,7 +58,7 @@ export function ensureSchema(): Promise<void> {
       const p = pool();
       // Jei schema jau paruošta, šaltas startas kainuoja vieną užklausą vietoj ~30.
       // Keisdamas lenteles padidink pirmą skaičių.
-      const version = ['4', cfg.t.webUsers, cfg.t.links, cfg.t.credits, cfg.t.vip].join(':').slice(0, 255);
+      const version = ['5', cfg.t.webUsers, cfg.t.links, cfg.t.credits, cfg.t.vip].join(':').slice(0, 255);
       try {
         const [v] = await p.query(`SELECT v FROM balticrp_settings WHERE k = 'schema'`);
         if ((v as { v: string }[])[0]?.v === version) return;
@@ -141,6 +141,12 @@ export function ensureSchema(): Promise<void> {
           PRIMARY KEY (id)) ENGINE=InnoDB`,
       ];
       for (const sql of tables) await p.query(sql);
+      // dovanos: siuntėjas sumoka iškart, gavėjas atsiima prisijungęs
+      await p.query(`CREATE TABLE IF NOT EXISTS balticrp_gifts (
+        id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, from_discord VARCHAR(32) NOT NULL, from_name VARCHAR(80) DEFAULT NULL,
+        to_discord VARCHAR(32) NOT NULL, payload TEXT NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        claimed_at DATETIME DEFAULT NULL, claimed_identifier VARCHAR(80) DEFAULT NULL,
+        KEY idx_to (to_discord, claimed_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
       // kreditų ir VIP lenteles anksčiau kurdavo F5 skriptas; jei jų nėra, sukuriam (esamų neliečiam)
       await p.query(`CREATE TABLE IF NOT EXISTS \`${cfg.t.credits}\` (
         identifier VARCHAR(80) NOT NULL, credits INT NOT NULL DEFAULT 0, last_daily INT NOT NULL DEFAULT 0,
@@ -158,7 +164,7 @@ export function ensureSchema(): Promise<void> {
       // mokėjimo eiga: ticketas Discord'e ir žaidėjo „Apmokėjau“ (tuos pačius stulpelius naudoja botas)
       const [pay] = await p.query(`SHOW COLUMNS FROM balticrp_payment_codes`);
       const payCols = new Set((pay as { Field: string }[]).map((c) => c.Field));
-      for (const [name, type] of [['channel_id', 'VARCHAR(32)'], ['reported_at', 'DATETIME']]) {
+      for (const [name, type] of [['channel_id', 'VARCHAR(32)'], ['reported_at', 'DATETIME'], ['gift_to', 'VARCHAR(32)']]) {
         if (payCols.has(name)) continue;
         // botas gali būti pridėjęs stulpelį tuo pačiu metu
         await p.query(`ALTER TABLE balticrp_payment_codes ADD COLUMN ${name} ${type} DEFAULT NULL`)
@@ -199,6 +205,7 @@ export function ensureSchema(): Promise<void> {
       if (!have.has('link_fail_at')) await p.query(`ALTER TABLE \`${cfg.t.webUsers}\` ADD COLUMN link_fail_at DATETIME DEFAULT NULL`);
       await upgradeVip(p);
       await upgradePrizes(p);
+      await upgradeBigPrizes(p);
       await p.query(`INSERT INTO balticrp_settings (k, v) VALUES ('schema', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)`, [version]);
     })().catch((e) => {
       g.__brpSchema = undefined;

@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { PayButton } from '@/components/PaySwipe';
 import { CREDIT_MAX, CREDIT_MIN, CREDIT_STEP, creditsError, creditsToEur, fmtEur } from '@/lib/credits';
 
@@ -43,6 +44,7 @@ export function CustomCredits() {
       <div className="custom-foot">
         <div><small>Mokėsi</small><b>{error ? '—' : fmtEur(creditsToEur(n))}</b></div>
         <PayButton href={`/panel/topup/pay?kr=${n}`} label={`${n} kr.`} price={error ? '' : fmtEur(creditsToEur(n))} disabled={!!error} primary />
+        {!error && <Link className="btn btn-ghost btn-sm" href={`/panel/topup/pay?kr=${n}&gift=1`}>🎁 Dovanoti draugui</Link>}
       </div>
     </div>
   );

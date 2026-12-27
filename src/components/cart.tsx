@@ -8,6 +8,8 @@ import { useRouter } from 'next/navigation';
 import { doCheckout } from '@/app/panel/actions';
 import { CarImg } from '@/components/CarImg';
 import { burst, cartBar, goToPayment, payOverlay } from '@/lib/fx';
+import { GiftPicker, type Friend } from './GiftPicker';
+import { ask } from '@/lib/ask';
 
 const KEY = 'brp_cart';
 type CartMap = Record<string, number>;
@@ -191,6 +193,8 @@ export function CartView({ credits, vipTier, discount = 0 }: { credits: number; 
   const [failed, setFailed] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
   const [pending, start] = useTransition();
+  const [gifting, setGifting] = useState(false);
+  const [friend, setFriend] = useState<Friend | null>(null);
   const keys = cart ? Object.keys(cart).sort().join(',') : null;
 
   useEffect(() => {
@@ -241,20 +245,24 @@ export function CartView({ credits, vipTier, discount = 0 }: { credits: number; 
     c[`v${id}`] = 1;
     write(c);
   };
-  const buy = () =>
+  const buy = async () => {
+    const to = gifting ? friend : null;
+    if (gifting && !to) return;
+    if (to && !(await ask(`Dovanoti pirkinį už ${kr(total)} gavėjui ${to.name ?? to.id}? Atšaukti nebus galima.`))) return;
     start(async () => {
-      const fx = payOverlay('Apmokama…', kr(total));
+      const fx = payOverlay(to ? 'Pakuojama dovana…' : 'Apmokama…', kr(total));
       try {
-        const r = await doCheckout(rows.filter((x) => !x.vip).map((x) => ({ id: x.id, qty: x.qty })), vip?.id);
-        fx.done(r.ok, r.ok ? 'Apmokėta!' : r.message);
+        const r = await doCheckout(rows.filter((x) => !x.vip).map((x) => ({ id: x.id, qty: x.qty })), vip?.id, to?.id);
+        fx.done(r.ok, r.ok ? (to ? 'Dovana išsiųsta! 🎁' : 'Apmokėta!') : r.message);
         setMsg({ ok: r.ok, text: r.message });
-        if (r.ok) { write({}); router.refresh(); }
+        if (r.ok) { write({}); setGifting(false); router.refresh(); }
       } catch {
         const text = 'Ryšio klaida. Prieš bandydamas dar kartą patikrink „Pirkimai“.';
         fx.done(false, text);
         setMsg({ ok: false, text });
       }
     });
+  };
 
   if (failed) return <div className="card empty"><h3>Nepavyko užkrauti krepšelio</h3><button type="button" className="btn btn-ghost" onClick={() => location.reload()}>Bandyti dar kartą</button></div>;
   if (!cart || !info || (Object.keys(cart).length > 0 && rows.length === 0)) {
@@ -320,12 +328,16 @@ export function CartView({ credits, vipTier, discount = 0 }: { credits: number; 
           <div className={short > 0 ? 'bad-t' : ''}><dt>{short > 0 ? 'Trūksta' : 'Liks'}</dt><dd>{kr(Math.abs(short))}</dd></div>
           <div className="sum"><dt>Iš viso</dt><dd>{kr(total)}</dd></div>
         </dl>
-        {replaces && <p className="bad-t small">Dabar turi VIP „{vipTier}“. Nupirkus kitą planą, likęs jo laikas dings.</p>}
+        {replaces && !gifting && <p className="bad-t small">Dabar turi VIP „{vipTier}“. Nupirkus kitą planą, likęs jo laikas dings.</p>}
         {short > 0 ? (
           <button type="button" className="btn btn-primary btn-block" onClick={() => goToPayment(`Trūksta ${kr(short)}`, () => router.push('/panel/topup'), 'Einam papildyti…')}>Papildyti kreditus</button>
         ) : (
-          <button type="button" className="btn btn-primary btn-block" disabled={pending} onClick={buy}>{pending ? 'Vykdoma…' : 'Pirkti'}</button>
+          <button type="button" className="btn btn-primary btn-block" disabled={pending || (gifting && !friend)} onClick={buy}>{pending ? 'Vykdoma…' : gifting ? '🎁 Siųsti dovaną' : 'Pirkti'}</button>
         )}
+        {short <= 0 && (
+          <button type="button" className="btn btn-ghost btn-block" disabled={pending} onClick={() => { setGifting(!gifting); setFriend(null); }}>{gifting ? 'Pirkti sau' : '🎁 Dovanoti draugui'}</button>
+        )}
+        {gifting && short <= 0 && <GiftPicker onChange={setFriend} />}
         <Link className="cart-more" href="/panel/shop">Tęsti apsipirkimą</Link>
       </aside>
     </div>

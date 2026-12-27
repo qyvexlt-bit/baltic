@@ -43,6 +43,7 @@ export function PayRow({ r }: { r: any }) {
       <div className="qmain">
         <b>{r.char_name || '—'} <code>{r.code}</code></b>
         <small>{total.toLocaleString('lt-LT')} kr. • sukurta {fmtDate(r.created_at)}</small>
+        {r.gift_to && <small><span className="badge gold">🎁 Dovana → {r.gift_to}</span></small>}
         <small>
           {r.reported_at ? <span className="badge ok">Pranešė, kad apmokėjo {fmtDate(r.reported_at)}</span> : <span className="badge">Dar nepranešė</span>}
           {r.channel_id && <> <a className="lnk" href={`https://discord.com/channels/${cfg.guildId}/${r.channel_id}`} target="_blank" rel="noreferrer">Ticketas ↗</a></>}
@@ -50,7 +51,7 @@ export function PayRow({ r }: { r: any }) {
       </div>
       <b className="qsum">{eur}</b>
       <div className="acts">
-        <ActionButton action={approvePayment.bind(null, r.code)} confirm={`Ar PayPal tikrai gavai ${eur} (${r.code})? Žaidėjui bus įskaityta ${total} kr.`}>Apmokėta</ActionButton>
+        <ActionButton action={approvePayment.bind(null, r.code)} confirm={`Ar PayPal tikrai gavai ${eur} (${r.code})? ${r.gift_to ? `Draugui bus išsiųsta ${total} kr. dovana` : `Žaidėjui bus įskaityta ${total} kr`}.`}>Apmokėta</ActionButton>
         <ActionButton action={cancelPayment.bind(null, r.code)} confirm={`Atmesti kodą ${r.code}?`} className="btn btn-danger btn-sm">Atmesti</ActionButton>
       </div>
     </div>
@@ -58,7 +59,7 @@ export function PayRow({ r }: { r: any }) {
 }
 
 const KIND: Record<string, [string, string]> = {
-  vehicle: ['Automobilis', 'import'], vip: ['VIP', 'vip'], tune: ['Full tune', 'quick'], plate: ['Numeriai', 'rename'], manual: ['Rankinė prekė', 'ticket'],
+  vehicle: ['Automobilis', 'import'], vip: ['VIP', 'vip'], tune: ['Full tune', 'quick'], plate: ['Numeriai', 'rename'], manual: ['Rankinė prekė', 'ticket'], gift: ['Dovana draugui', 'ticket'], credits: ['Kreditai', 'credits'],
 };
 
 /** Užsakyta prekė: laukiančią galima pažymėti išduota. */

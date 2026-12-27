@@ -15,7 +15,7 @@ export default async function Topup() {
   const p = await getPanel();
   const [pk, codes] = await Promise.all([
     listPackages(),
-    query<any>(`SELECT code, credits, bonus, price_eur, status, created_at FROM balticrp_payment_codes WHERE discord_id = ? ORDER BY created_at DESC LIMIT 10`, [p.user.discordId]),
+    query<any>(`SELECT code, credits, bonus, price_eur, status, created_at, gift_to FROM balticrp_payment_codes WHERE discord_id = ? ORDER BY created_at DESC LIMIT 10`, [p.user.discordId]),
   ]);
   return (
     <>
@@ -31,6 +31,7 @@ export default async function Topup() {
               <b>{x.credits} kreditų</b>
               {x.bonus > 0 && <small className="gt">+{x.bonus} nemokami</small>}
               <div className="prow"><span>{fmtEur(x.price)}</span><PayButton href={`/panel/topup/pay?p=${x.id}`} label={`${x.credits} kr.`} price={fmtEur(x.price)} primary={x.popular} /></div>
+              <Link className="btn btn-ghost btn-sm" href={`/panel/topup/pay?p=${x.id}&gift=1`}>🎁 Dovanoti draugui</Link>
             </div>
           ))}
           {pk.length === 0 && <p className="muted">Paketų dar nėra.</p>}
@@ -55,7 +56,7 @@ export default async function Topup() {
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th>Kodas</th><th>Kreditai</th><th>Kaina</th><th>Būsena</th><th>Sukurta</th></tr></thead>
             <tbody>{codes.map((c: any) => (
-              <tr key={c.code}><td><Link className="lnk" href={`/panel/topup/pay?code=${c.code}`}><code>{c.code}</code></Link></td><td>{c.credits}{c.bonus > 0 ? ` +${c.bonus}` : ''}</td><td>{fmtEur(Number(c.price_eur))}</td>
+              <tr key={c.code}><td><Link className="lnk" href={`/panel/topup/pay?code=${c.code}`}><code>{c.code}</code></Link>{c.gift_to ? ' 🎁' : ''}</td><td>{c.credits}{c.bonus > 0 ? ` +${c.bonus}` : ''}</td><td>{fmtEur(Number(c.price_eur))}</td>
                 <td><span className={`badge ${ST[c.status][1]}`}>{ST[c.status][0]}</span></td><td>{fmtDate(c.created_at)}</td></tr>))}</tbody>
           </table></div>
         </div>

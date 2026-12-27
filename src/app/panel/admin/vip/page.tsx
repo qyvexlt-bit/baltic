@@ -6,6 +6,8 @@ import { ENTITIES } from '@/lib/entities';
 import { activeVips, listGiveaways, listTiers } from '@/lib/vip';
 import { untilText } from '@/lib/vip-shared';
 import { EntityAdmin } from '@/components/EntityAdmin';
+import { WheelEditor, type TierInfo } from '@/components/vip/WheelEditor';
+import { listVipPlans } from '@/lib/shop';
 import { ActionButton } from '@/components/admin/Actions';
 import { PanelTabs } from '@/components/admin/PanelTabs';
 import { Avatar, PageHead } from '@/components/admin/Parts';
@@ -15,10 +17,17 @@ import { doResetSpins } from '../dev-actions';
 
 export default async function Page() {
   const { user } = await requirePanelAdmin();
-  const [tiers, vips, giveaways, people] = await Promise.all([
+  const [tiers, vips, giveaways, people, prizes, plans] = await Promise.all([
     listTiers(), activeVips(), listGiveaways(),
     query<any>(`SELECT identifier, firstname, lastname FROM \`${cfg.t.users}\` ORDER BY last_seen DESC LIMIT 1000`).catch(() => []),
+    query<any>(`SELECT id, label, kind, amount, weight, tier, enabled FROM balticrp_wheel_prizes ORDER BY sort, id`),
+    listVipPlans(),
   ]);
+  const wheelRows = prizes.map((r: any) => ({ id: Number(r.id), label: r.label, kind: r.kind, amount: Number(r.amount), weight: Number(r.weight), tier: r.tier, enabled: !!Number(r.enabled) }));
+  const wheelTiers: TierInfo[] = tiers.filter((t) => t.tier === 'elite' || t.tier === 'legendary').map((t) => ({
+    tier: t.tier as TierInfo['tier'], name: t.name, color: t.color, spins: t.spins,
+    price: plans.find((p: any) => p.tier === t.tier && p.days === 30)?.price ?? null,
+  }));
   const tierName = new Map(tiers.map((t) => [t.tier, t]));
   return (
     <>
@@ -40,7 +49,7 @@ export default async function Page() {
         </>) },
         { id: 'plans', label: 'Planai ir kainos', content: <EntityAdmin entity={ENTITIES.vip} /> },
         { id: 'tiers', label: 'Lygiai', content: <div className="adm-grid">{tiers.map((t) => <TierForm key={t.tier + t.name + t.color + t.discount + t.spins + t.role_id} t={t} />)}</div> },
-        { id: 'wheel', label: 'Ratas', content: <EntityAdmin entity={ENTITIES.wheel} /> },
+        { id: 'wheel', label: 'Ratas', content: <WheelEditor initial={wheelRows} tiers={wheelTiers} /> },
         { id: 'give-away', label: 'Giveaway', content: (<>
           <GiveawayForm />
           <div className="queue">

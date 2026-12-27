@@ -92,7 +92,6 @@ async function writeEntity(ent: Entity, formData: FormData): Promise<string> {
     if (val('type') === 'vehicle' && !val('model')) throw new UserError('Automobiliui būtinas modelio spawn pavadinimas.');
   }
   if (ent.key === 'vip' && (Number(val('price')) < 0 || Number(val('days')) < 0)) throw new UserError('Kaina ir dienos negali būti neigiamos.');
-  if (ent.key === 'wheel' && (Number(val('weight')) < 0 || Number(val('amount')) < 0)) throw new UserError('Svoris ir kiekis negali būti neigiami.');
   const gi = cols.indexOf('images');
   const mi = cols.indexOf('image_url');
   if (gi >= 0 && !vals[mi] && vals[gi]) vals[mi] = JSON.parse(String(vals[gi]))[0];

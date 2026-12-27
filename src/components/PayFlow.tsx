@@ -5,15 +5,17 @@ import { useRouter } from 'next/navigation';
 import { doCreateCode, doCreateCustomCode, doReportPaid } from '@/app/panel/actions';
 import { CreditArt } from './Art';
 import { AutoRefresh } from './AutoRefresh';
+import { GiftPicker, type Friend } from './GiftPicker';
 
 export interface PayOrder {
   credits: number; price: string; packageId?: number;
   code?: string; status?: 'pending' | 'paid' | 'cancelled';
-  ticketUrl?: string; reported?: boolean;
+  ticketUrl?: string; reported?: boolean; giftTo?: string;
 }
 
 /** Mokėjimo kortelė ir žingsnių gidas. Kodas sukuriamas tik paspaudus mygtuką. */
-export function PayFlow({ order, invite }: { order: PayOrder; invite: string }) {
+export function PayFlow({ order, invite, gift = false }: { order: PayOrder; invite: string; gift?: boolean }) {
+  const [friend, setFriend] = useState<Friend | null>(null);
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
@@ -23,7 +25,9 @@ export function PayFlow({ order, invite }: { order: PayOrder; invite: string }) 
 
   const create = () =>
     start(async () => {
-      const r = order.packageId ? await doCreateCode(order.packageId) : await doCreateCustomCode(order.credits);
+      const to = gift ? friend?.id : undefined;
+      if (gift && !to) return;
+      const r = order.packageId ? await doCreateCode(order.packageId, to) : await doCreateCustomCode(order.credits, to);
       if (r.ok && 'code' in r && r.code) router.replace(`/panel/topup/pay?code=${r.code}`, { scroll: false });
       else setError(r.message);
     });
@@ -56,7 +60,8 @@ export function PayFlow({ order, invite }: { order: PayOrder; invite: string }) 
           </div>
         </div>
         {status === 'pending' && <span className="badge warn">{reported ? 'Tikrinama administracijos' : 'Laukia apmokėjimo'}</span>}
-        {paid && <span className="badge ok">Apmokėta, kreditai įskaityti</span>}
+        {paid && <span className="badge ok">{order.giftTo ? 'Apmokėta, dovana išsiųsta' : 'Apmokėta, kreditai įskaityti'}</span>}
+        {(order.giftTo || (gift && !code)) && <span className="badge gold">🎁 {order.giftTo ? `Dovana → ${order.giftTo}` : 'Dovana draugui'}</span>}
         {status === 'cancelled' && <span className="badge bad">Kodas atmestas</span>}
         {paid && <span className="paid-mark" aria-hidden>✓</span>}
         <Link className="cart-more" href="/panel/topup">← Grįžti prie paketų</Link>
@@ -75,8 +80,9 @@ export function PayFlow({ order, invite }: { order: PayOrder; invite: string }) 
               <><p>Tavo kodas paruoštas. Nusikopijuok jį.</p><button type="button" className="btn btn-ghost btn-sm" onClick={copy}>{copied ? 'Nukopijuota ✓' : 'Kopijuoti kodą'}</button></>
             ) : (
               <>
-                <p>Kodas susieja mokėjimą su tavo personažu.</p>
-                <button type="button" className="btn btn-primary" disabled={pending} onClick={create}>{pending ? 'Kuriama…' : 'Gauti kodą'}</button>
+                <p>{gift ? 'Kreditus gaus draugas, kai administracija patvirtins mokėjimą.' : 'Kodas susieja mokėjimą su tavo personažu.'}</p>
+                {gift && <GiftPicker onChange={setFriend} />}
+                <button type="button" className="btn btn-primary" disabled={pending || (gift && !friend)} onClick={create}>{pending ? 'Kuriama…' : 'Gauti kodą'}</button>
                 {error && <div className="alert sm bad" role="alert">{error}</div>}
               </>
             ))}
@@ -97,7 +103,7 @@ export function PayFlow({ order, invite }: { order: PayOrder; invite: string }) 
                 {stage === 2 && error && <div className="alert sm bad" role="alert">{error}</div>}
               </>
             ))}
-            {step(4, 'Gauk kreditus', <p>{paid ? 'Viskas baigta, gali apsipirkti.' : 'Administracija patvirtins mokėjimą ir kreditai bus įskaityti. Būsena čia atsinaujina pati.'}</p>)}
+            {step(4, gift || order.giftTo ? 'Draugas gauna dovaną' : 'Gauk kreditus', <p>{paid ? (order.giftTo ? 'Draugas pamatys dovaną prisijungęs.' : 'Viskas baigta, gali apsipirkti.') : 'Administracija patvirtins mokėjimą. Būsena čia atsinaujina pati.'}</p>)}
           </ol>
           </>
         )}

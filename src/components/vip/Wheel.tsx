@@ -118,11 +118,11 @@ export function Wheel({ prizes, left, total: spins, color }: { prizes: Slice[]; 
     const jitter = (Math.random() - 0.5) * step * 0.5;
     const want = 360 - (i * step + step / 2) + jitter; // laimėta skiltis sustoja ties rodykle
     const to = from + 8 * 360 + ((((want - from) % 360) + 360) % 360);
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Sukama visada, net kai įrenginyje išjungtos animacijos: žaidėjas pats paspaudė „SUKTI“
     let start = 0, last = -1;
     const tick = (now: number) => {
       start ||= now;
-      const t = still ? 1 : Math.min((now - start) / SPIN_MS, 1);
+      const t = Math.min((now - start) / SPIN_MS, 1);
       const a = t === 1 ? to : angleAt(t, from, to, step * 0.32);
       angle.current = a;
       if (disc.current) disc.current.style.transform = `rotate(${a}deg)`;
@@ -137,6 +137,20 @@ export function Wheel({ prizes, left, total: spins, color }: { prizes: Slice[]; 
     };
     frame.current = requestAnimationFrame(tick);
   };
+
+  // kol nesukama, ratas lėtai sukasi pats; laimėjus lieka ties prizu
+  useEffect(() => {
+    if (busy || landed >= 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let id = 0, prev = 0;
+    const idle = (now: number) => {
+      if (prev) angle.current += Math.min(now - prev, 50) * 0.006; // 6° per sekundę
+      prev = now;
+      if (disc.current) disc.current.style.transform = `rotate(${angle.current}deg)`;
+      id = requestAnimationFrame(idle);
+    };
+    id = requestAnimationFrame(idle);
+    return () => cancelAnimationFrame(id);
+  }, [busy, landed]);
 
   const spin = async () => {
     setBusy(true);
@@ -192,6 +206,7 @@ export function Wheel({ prizes, left, total: spins, color }: { prizes: Slice[]; 
       {won && open && <WinModal prize={won} rank={wonRarity} color={color} onClose={() => setOpen(false)} />}
       <details className="odds">
         <summary>Tikimybės</summary>
+        <p className="muted small">Ratas neduoda daugiau kaip 2 full tune ir 2 vardinių numerių: jau turint tiek, iškrenta „Nieko“.</p>
         <ul>{prizes.map((p) => (
           <li key={p.id}><span><em style={{ background: COLORS[rarity(p, total)] }} />{p.label}</span><b>{((p.weight / total) * 100).toLocaleString('lt-LT', { maximumFractionDigits: 1 })}%</b></li>
         ))}</ul>

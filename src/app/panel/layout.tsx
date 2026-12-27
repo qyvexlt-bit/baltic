@@ -9,6 +9,8 @@ import { NoDataGate } from '@/components/NoDataGate';
 import { Crumb } from '@/components/Crumb';
 import { CreditArt } from '@/components/Art';
 import { CartBadge } from '@/components/cart';
+import { GiftGate } from '@/components/GiftGate';
+import { pendingGifts } from '@/lib/gifts';
 import { CountUp } from '@/components/CountUp';
 import { setCharacter } from './actions';
 import Link from 'next/link';
@@ -86,6 +88,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   }
 
   const a = p.active;
+  const gifts = await pendingGifts(p.user.discordId);
   const sidebar = (
     <>
       <Link href="/panel" className="pf-logo">
@@ -145,6 +148,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   return (
     <PanelFrame sidebar={sidebar} actions={actions}>
       <NoDataGate hasData={!!a}>{children}</NoDataGate>
+      <GiftGate gifts={gifts} characters={p.characters.map((c) => ({ identifier: c.identifier, name: `${c.firstname} ${c.lastname}` }))} />
     </PanelFrame>
   );
 }

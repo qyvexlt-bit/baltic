@@ -5,6 +5,7 @@ import { cfg } from './config';
 import { pool, query, ensureSchema } from './db';
 import { addCredits, getVip, giveVip, grantPerks, type Result } from './shop';
 import { RANK } from './vip-shared';
+import { MAX_PERK } from './wheel-rules';
 
 export interface Tier { tier: string; name: string; color: string; discount: number; spins: number; role_id: string | null }
 export interface Prize { id: number; label: string; kind: 'nothing' | 'credits' | 'tune' | 'plate' | 'manual'; amount: number; weight: number; tier: 'all' | 'legendary' }
@@ -62,8 +63,23 @@ export async function spinWheel(discordId: string, identifier: string, charName:
   if (used >= tier.spins) return { ok: false, message: 'Šiandienos prasukimai išnaudoti. Grįžk rytoj!' };
   const prizes = await wheelPrizes(tier.tier);
   if (!prizes.length) return { ok: false, message: 'Rate dar nėra prizų.' };
-  let roll = randomInt(prizes.reduce((n, p) => n + p.weight, 0));
-  const prize = prizes.find((p) => (roll -= p.weight) < 0)!;
+  const pick = (list: Prize[]) => {
+    let roll = randomInt(list.reduce((n, p) => n + p.weight, 0));
+    return list.find((p) => (roll -= p.weight) < 0)!;
+  };
+  // full tune ir numerių ratas neduoda virš MAX_PERK: tada iškrenta mažesnis to paties tipo prizas arba „Nieko“
+  const have = await getPerks(identifier);
+  const fits = (p: Prize) => (p.kind !== 'tune' && p.kind !== 'plate')
+    || Math.max(p.amount, 1) <= MAX_PERK - (p.kind === 'tune' ? have.tunes : have.plates);
+  let prize = pick(prizes);
+  if (!fits(prize)) {
+    const allowed = prizes.filter(fits);
+    const same = allowed.filter((p) => p.kind === prize.kind);
+    const none = allowed.filter((p) => p.kind === 'nothing');
+    const list = same.length ? same : none.length ? none : allowed;
+    if (!list.length) return { ok: false, message: 'Jau turi daugiausia full tune ir numerių. Panaudok juos ir suk vėl.' };
+    prize = pick(list);
+  }
   try {
     await inTransaction(async (conn) => {
       // unikalus (identifier, day, n) neleidžia dviem paspaudimams panaudoti to paties prasukimo

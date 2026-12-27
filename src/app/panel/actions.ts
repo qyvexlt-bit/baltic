@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { joinGiveaway, spinWheel, useVanityPlate } from '@/lib/vip';
 import { CHAR_COOKIE, getPanel } from '@/lib/panel';
+import { claimGift, friendName } from '@/lib/gifts';
 import { checkout, createCustomPaymentCode, createPaymentCode, fullTune, reportPaid } from '@/lib/shop';
 
 export async function setCharacter(formData: FormData) {
@@ -14,26 +15,26 @@ export async function setCharacter(formData: FormData) {
   revalidatePath('/panel', 'layout');
 }
 
-export async function doCheckout(items: { id: number; qty: number }[], vipId?: number) {
+export async function doCheckout(items: { id: number; qty: number }[], vipId?: number, giftTo?: string) {
   const p = await getPanel();
   if (!p.active) return { ok: false as const, message: 'Nėra aktyvaus personažo.' };
-  const r = await checkout(p.user.discordId, p.active.identifier, `${p.active.firstname} ${p.active.lastname}`, items, vipId);
+  const r = await checkout(p.user.discordId, p.active.identifier, `${p.active.firstname} ${p.active.lastname}`, items, vipId, giftTo === undefined ? undefined : String(giftTo));
   revalidatePath('/panel', 'layout');
   return r;
 }
 
-export async function doCreateCode(packageId: number) {
+export async function doCreateCode(packageId: number, giftTo?: string) {
   const p = await getPanel();
   if (!p.active) return { ok: false as const, message: 'Nėra aktyvaus personažo.' };
-  const r = await createPaymentCode(p.user.discordId, p.active.identifier, `${p.active.firstname} ${p.active.lastname}`, packageId);
+  const r = await createPaymentCode(p.user.discordId, p.active.identifier, `${p.active.firstname} ${p.active.lastname}`, packageId, giftTo === undefined ? undefined : String(giftTo));
   revalidatePath('/panel/topup');
   return r;
 }
 
-export async function doCreateCustomCode(credits: number) {
+export async function doCreateCustomCode(credits: number, giftTo?: string) {
   const p = await getPanel();
   if (!p.active) return { ok: false as const, message: 'Nėra aktyvaus personažo.' };
-  const r = await createCustomPaymentCode(p.user.discordId, p.active.identifier, `${p.active.firstname} ${p.active.lastname}`, Number(credits));
+  const r = await createCustomPaymentCode(p.user.discordId, p.active.identifier, `${p.active.firstname} ${p.active.lastname}`, Number(credits), giftTo === undefined ? undefined : String(giftTo));
   revalidatePath('/panel/topup');
   return r;
 }
@@ -80,4 +81,17 @@ export async function doJoinGiveaway(id: number) {
   const r = await joinGiveaway(u.id, u.identifier, u.name, Number(id));
   revalidatePath('/panel/vip/club');
   return r;
+}
+
+export async function doFriendName(id: string) {
+  await getPanel();
+  return friendName(String(id));
+}
+
+/** Puslapio čia neperkraunam, kad nedingtų dovanos animacija: tai padaroma ją uždarius. */
+export async function doClaimGift(id: number, identifier: string) {
+  const p = await getPanel();
+  const c = p.characters.find((x) => x.identifier === String(identifier));
+  if (!c) return { ok: false as const, message: 'Personažas nerastas.' };
+  return claimGift(p.user.discordId, c.identifier, `${c.firstname} ${c.lastname}`, Number(id));
 }

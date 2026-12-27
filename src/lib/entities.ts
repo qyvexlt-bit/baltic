@@ -89,25 +89,6 @@ export const ENTITIES: Record<string, Entity> = {
       { name: 'enabled', label: 'Rodomas', type: 'checkbox', def: true },
     ],
   },
-  wheel: {
-    key: 'wheel',
-    table: 'balticrp_wheel_prizes',
-    title: 'Rato prizas',
-    orderBy: 'sort, id',
-    summary: (r) => `${r.label} • svoris ${r.weight}${r.tier === 'legendary' ? ' • tik Legenda' : ''}`,
-    fields: [
-      { name: 'label', label: 'Pavadinimas rate', type: 'text', required: true, max: 60 },
-      { name: 'kind', label: 'Prizo tipas', type: 'select', def: 'credits', options: [
-        { value: 'nothing', label: 'Nieko' }, { value: 'credits', label: 'Kreditai' }, { value: 'tune', label: 'Nemokamas full tune' },
-        { value: 'plate', label: 'Vardiniai numeriai' }, { value: 'manual', label: 'Kita (išduoda administracija)' },
-      ] },
-      { name: 'amount', label: 'Kiekis (kreditų ar kartų)', type: 'number', def: 1 },
-      { name: 'weight', label: 'Svoris (kuo didesnis, tuo dažniau)', type: 'number', required: true, def: 5 },
-      { name: 'tier', label: 'Kam', type: 'select', def: 'all', options: [{ value: 'all', label: 'Elite ir Legenda' }, { value: 'legendary', label: 'Tik Legenda' }] },
-      { name: 'sort', label: 'Eilės numeris', type: 'number', def: 0 },
-      { name: 'enabled', label: 'Aktyvus', type: 'checkbox', def: true },
-    ],
-  },
   packages: {
     key: 'packages',
     table: 'balticrp_credit_packages',
