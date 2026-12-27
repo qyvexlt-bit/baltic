@@ -5,6 +5,7 @@ import { avatarUrl } from '@/lib/discord';
 import { vehicleImages } from '@/lib/shop';
 import { fmtDay, money, playtimeText } from '@/lib/format';
 import { VehicleCard } from '@/components/VehicleCard';
+import { OpeningCard } from '@/components/OpeningCard';
 import { Emoji } from '@/components/Emoji';
 import { cfg } from '@/lib/config';
 
@@ -21,6 +22,7 @@ export default async function Overview() {
 
   return (
     <div className="ov">
+      <OpeningCard />
       <div className="card welcome">
         <div><h1>Sveikas, {c.firstname}!</h1><p className="muted">Štai kas vyksta su tavo personažu.</p></div>
         <div className="cta">
@@ -32,7 +34,7 @@ export default async function Overview() {
       <div className="quick">
         <Link className="card" href="/panel/shop"><Emoji name="ticket" size={36} />Parduotuvė</Link>
         <Link className="card" href="/panel/vip"><Emoji name="vip" size={36} />VIP planai</Link>
-        <Link className="card" href="/panel/topup"><Emoji name="compensation" size={36} />Papildyti</Link>
+        <Link className="card" href="/panel/topup"><Emoji name="credits" size={36} />Papildyti</Link>
         <Link className="card" href="/panel/anketos"><Emoji name="report" size={36} />Anketos</Link>
       </div>
 

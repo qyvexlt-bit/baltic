@@ -1,3 +1,4 @@
+import { CreditArt } from '@/components/Art';
 import { cfg } from '@/lib/config';
 import { query } from '@/lib/db';
 import { getPanel } from '@/lib/panel';
@@ -25,7 +26,7 @@ export default async function Topup() {
             <div className={`card pkg ${x.popular ? 'pop' : ''}`} key={x.id}>
               {x.popular && <span className="badge green pop-b">Populiariausias</span>}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <span className="coin"><img src="/logo-sm.png" alt="" /></span>
+              <span className="coin"><CreditArt size={28} /></span>
               <b>{x.credits} kreditų</b>
               {x.bonus > 0 && <small className="gt">+{x.bonus} nemokami</small>}
               <div className="prow"><span>{fmtEur(x.price)}</span><BuyPackage packageId={x.id} primary={x.popular} /></div>

@@ -120,6 +120,9 @@ export function ensureSchema(): Promise<void> {
           price INT NOT NULL DEFAULT 0, status ENUM('delivered','pending') NOT NULL DEFAULT 'delivered',
           info VARCHAR(255) DEFAULT NULL,
           PRIMARY KEY (id), KEY idx_order (order_id), KEY idx_status (status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+        `CREATE TABLE IF NOT EXISTS balticrp_settings (k VARCHAR(32) NOT NULL PRIMARY KEY, v VARCHAR(255) NOT NULL)`,
+        `CREATE TABLE IF NOT EXISTS balticrp_invites (member_id VARCHAR(32) NOT NULL PRIMARY KEY, inviter_id VARCHAR(32) NOT NULL, gone TINYINT NOT NULL DEFAULT 0, KEY idx_inviter (inviter_id))`,
+        `CREATE TABLE IF NOT EXISTS balticrp_giveaway (discord_id VARCHAR(32) NOT NULL PRIMARY KEY, joined_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
         `CREATE TABLE IF NOT EXISTS balticrp_news (
           id INT NOT NULL AUTO_INCREMENT, title VARCHAR(120) NOT NULL, body TEXT DEFAULT NULL,
           created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,

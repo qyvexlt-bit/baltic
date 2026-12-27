@@ -3,6 +3,7 @@ import { cfg } from '@/lib/config';
 import { getSession } from '@/lib/session';
 import { Emoji } from '@/components/Emoji';
 import { CopyConnect } from '@/components/CopyConnect';
+import { OpeningCard } from '@/components/OpeningCard';
 import { getOnline } from '@/lib/online';
 
 export const dynamic = 'force-dynamic';
@@ -53,6 +54,10 @@ export default async function Home({ searchParams }: { searchParams: { error?: s
             </div>
           </div>
         </div>
+      </section>
+
+      <section className="container section">
+        <OpeningCard />
       </section>
 
       <section className="container section">

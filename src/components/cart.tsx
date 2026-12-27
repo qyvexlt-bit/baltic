@@ -1,4 +1,5 @@
 'use client';
+import { CartArt } from './Art';
 import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -32,7 +33,7 @@ export function CartBadge() {
   const n = Object.values(cart).reduce((a, b) => a + b, 0);
   return (
     <Link href="/panel/cart" className="chip chip-btn">
-      🛒 Krepšelis{n > 0 && <b className="chip-n">{n}</b>}
+      <CartArt size={18} /> Krepšelis{n > 0 && <b className="chip-n">{n}</b>}
     </Link>
   );
 }
@@ -84,7 +85,7 @@ export function CartView({ credits }: { credits: number }) {
   if (loaded && rows.length === 0 && !msg?.ok) {
     return (
       <div className="card empty">
-        <div className="empty-ico">🛒</div>
+        <div className="empty-ico"><CartArt size={56} /></div>
         <h3>Krepšelis tuščias</h3>
         <p className="muted">Pridėk prekių iš parduotuvės.</p>
         <Link className="btn btn-ghost" href="/panel/shop">Į parduotuvę</Link>
@@ -98,7 +99,7 @@ export function CartView({ credits }: { credits: number }) {
       <div className="cart-list">
         {rows.map((p) => (
           <div className="cart-row" key={p.id}>
-            {p.image_url ? <CarImg src={p.image_url} fallback={<div className="cart-ph">🛒</div>} /> : <div className="cart-ph">🛒</div>}
+            {p.image_url ? <CarImg src={p.image_url} fallback={<div className="cart-ph"><CartArt size={28} /></div>} /> : <div className="cart-ph"><CartArt size={28} /></div>}
             <div className="cart-name"><b>{p.name}</b><small>{p.price} kr.</small></div>
             <div className="qty">
               <button type="button" onClick={() => setQty(p.id, cart[p.id] - 1)}>−</button>

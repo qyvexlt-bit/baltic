@@ -7,6 +7,7 @@ import { PanelFrame } from '@/components/PanelFrame';
 import { SideNav, type NavSection } from '@/components/SideNav';
 import { NoDataGate } from '@/components/NoDataGate';
 import { Crumb } from '@/components/Crumb';
+import { CreditArt } from '@/components/Art';
 import { CartBadge } from '@/components/cart';
 import { setCharacter } from './actions';
 import Link from 'next/link';
@@ -39,11 +40,12 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       { href: '/panel/stats', label: 'Statistika', emoji: 'rank' },
       { href: '/panel/vehicles', label: 'Transportas', emoji: 'import' },
       { href: '/panel/anketos', label: 'Anketos', emoji: 'report' },
+      { href: '/atidarymas', label: 'Atidarymas', emoji: 'vip' },
     ] },
     { title: 'Pirkti', items: [
       { href: '/panel/shop', label: 'Parduotuvė', emoji: 'ticket' },
       { href: '/panel/vip', label: 'VIP planai', emoji: 'vip' },
-      { href: '/panel/topup', label: 'Papildymas', emoji: 'compensation' },
+      { href: '/panel/topup', label: 'Papildymas', emoji: 'credits' },
       { href: '/panel/orders', label: 'Pirkimai', emoji: 'claim' },
     ] },
   ];
@@ -52,7 +54,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       { href: '/panel/admin', label: 'Apžvalga', emoji: 'staff', exact: true },
       { href: '/panel/admin/products', label: 'Prekės', emoji: 'ticket' },
       { href: '/panel/admin/vip', label: 'VIP planai', emoji: 'vip' },
-      { href: '/panel/admin/packages', label: 'Kreditų paketai', emoji: 'compensation' },
+      { href: '/panel/admin/packages', label: 'Kreditų paketai', emoji: 'credits' },
       { href: '/panel/admin/payments', label: 'Apmokėjimai', emoji: 'success', badge: pendingPay },
       { href: '/panel/admin/orders', label: 'Užsakymai', emoji: 'claim', badge: pendingItems },
       { href: '/panel/admin/players', label: 'Žaidėjai', emoji: 'team' },
@@ -117,7 +119,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <Suspense fallback={null}><Online /></Suspense>
         <CartBadge />
         <Link href="/panel/topup" className="chip chip-btn">Papildyti</Link>
-        <span className="chip chip-credits"><img src="/logo-sm.png" alt="" className="kr" /> {p.credits.toLocaleString('lt-LT')} kr.</span>
+        <span className="chip chip-credits"><CreditArt size={18} /> {p.credits.toLocaleString('lt-LT')} kr.</span>
+        <form action="/api/auth/logout" method="post"><button className="chip chip-btn" type="submit">Atsijungti</button></form>
       </div>
     </>
   );
