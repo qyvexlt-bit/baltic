@@ -6,7 +6,7 @@ import type { CharacterInfo, VehicleInfo } from '@/lib/players';
 const STATE: Record<VehicleInfo['state'], { t: string; c: string }> = {
   garage: { t: 'Garaže', c: 'ok' },
   out: { t: 'Išvažiavęs', c: 'warn' },
-  pound: { t: 'Aikštelėje', c: 'bad' },
+  pound: { t: 'Konfiskuota', c: 'bad' },
 };
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {

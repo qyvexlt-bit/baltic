@@ -1,6 +1,6 @@
 'use client';
 import { CartArt } from './Art';
-import { discounted, durationText } from '@/lib/vip-shared';
+import { afterBuy, canBuy, discounted, durationText, untilText } from '@/lib/vip-shared';
 import { Icon } from './Icon';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
@@ -186,7 +186,7 @@ function buildRows(cart: CartMap, info: Info): Row[] {
   return rows;
 }
 
-export function CartView({ credits, vipTier, discount = 0 }: { credits: number; vipTier?: string | null; discount?: number }) {
+export function CartView({ credits, vipTier, vipExpires = 0, discount = 0 }: { credits: number; vipTier?: string | null; vipExpires?: number; discount?: number }) {
   const cart = useCart();
   const router = useRouter();
   const [info, setInfo] = useState<Info | null>(null);
@@ -230,6 +230,10 @@ export function CartView({ credits, vipTier, discount = 0 }: { credits: number; 
   const short = total - credits;
   const vip = rows.find((r) => r.vip);
   const replaces = vip && vipTier && vip.tier !== vipTier;
+  const current = vipTier ? { tier: vipTier, expires: vipExpires } : null;
+  const plan = vip && info?.vips.find((v) => v.id === vip.id);
+  const blocked = !gifting && !!plan && !canBuy(current, plan.tier, plan.days);
+  const result = plan && !gifting && !blocked ? afterBuy(current, plan.tier, plan.days, Math.floor(Date.now() / 1000)) : null;
 
   const setQty = (r: Row, q: number) => {
     setMsg(null);
@@ -301,7 +305,7 @@ export function CartView({ credits, vipTier, discount = 0 }: { credits: number; 
       <button type="button" className="cart-del" aria-label={`Išimti: ${r.name}`} onClick={() => setQty(r, 0)}>×</button>
       {r.vip && (
         <div className="dur" role="radiogroup" aria-label="VIP trukmė">
-          {info.vips.filter((v) => v.tier === r.tier).map((v) => (
+          {info.vips.filter((v) => v.tier === r.tier && (gifting || v.id === r.id || canBuy(current, v.tier, v.days))).map((v) => (
             <button type="button" key={v.id} role="radio" aria-checked={v.id === r.id} disabled={pending}
               className={v.id === r.id ? 'on' : ''} onClick={() => pickPlan(r.key, v.id)}>
               <span>{durationText(v.days)}</span><b>{kr(v.price)}</b>
@@ -328,11 +332,19 @@ export function CartView({ credits, vipTier, discount = 0 }: { credits: number; 
           <div className={short > 0 ? 'bad-t' : ''}><dt>{short > 0 ? 'Trūksta' : 'Liks'}</dt><dd>{kr(Math.abs(short))}</dd></div>
           <div className="sum"><dt>Iš viso</dt><dd>{kr(total)}</dd></div>
         </dl>
-        {replaces && !gifting && <p className="bad-t small">Dabar turi VIP „{vipTier}“. Nupirkus kitą planą, likęs jo laikas dings.</p>}
+        {result && (
+          <div className="alert sm ok" role="status">
+            {result.same && <div>Dabar: {untilText(vipExpires)}</div>}
+            <div>{result.same ? 'Po pratęsimo' : 'Po pirkimo'}: <b>{result.until}</b></div>
+            <div>Iš viso VIP: <b>{result.total}</b>, VIP kaina {kr(vip!.price)}</div>
+          </div>
+        )}
+        {blocked && <p className="bad-t small">Tavo VIP galioja visam laikui, todėl šį planą gali tik dovanoti.</p>}
+        {replaces && !gifting && !blocked && <p className="bad-t small">Dabar turi VIP „{vipTier}“. Nupirkus kitą planą, likęs jo laikas dings.</p>}
         {short > 0 ? (
           <button type="button" className="btn btn-primary btn-block" onClick={() => goToPayment(`Trūksta ${kr(short)}`, () => router.push('/panel/topup'), 'Einam papildyti…')}>Papildyti kreditus</button>
         ) : (
-          <button type="button" className="btn btn-primary btn-block" disabled={pending || (gifting && !friend)} onClick={buy}>{pending ? 'Vykdoma…' : gifting ? '🎁 Siųsti dovaną' : 'Pirkti'}</button>
+          <button type="button" className="btn btn-primary btn-block" disabled={pending || blocked || (gifting && !friend)} onClick={buy}>{pending ? 'Vykdoma…' : gifting ? '🎁 Siųsti dovaną' : 'Pirkti'}</button>
         )}
         {short <= 0 && (
           <button type="button" className="btn btn-ghost btn-block" disabled={pending} onClick={() => { setGifting(!gifting); setFriend(null); }}>{gifting ? 'Pirkti sau' : '🎁 Dovanoti draugui'}</button>

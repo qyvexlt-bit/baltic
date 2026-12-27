@@ -1,4 +1,5 @@
 import { query } from './db';
+import { LOOK, type Look } from './look';
 
 export type Form = { id: number; slug: string; title: string; description: string; banner: string; questions: string; is_open: number; cooldown_days: number };
 export const BANNER = '/anketos/banner.jpg';
@@ -30,4 +31,19 @@ export function ensureForms() {
       ['medikai', 'Medikų bosas', 'Vadovauk medikų tarnybai.'],
     ]) await query(`INSERT IGNORE INTO balticrp_forms (slug,title,description,banner,questions) VALUES (?,?,?,?,?)`, [slug, title, desc, BANNER, q]);
   })().catch((e) => { ready = null; throw e; }));
+}
+
+let lookReady: Promise<unknown> | null = null;
+const ensureLook = () => (lookReady ??= query(`CREATE TABLE IF NOT EXISTS balticrp_anketos_look (id TINYINT PRIMARY KEY, data TEXT NOT NULL) CHARSET=utf8mb4`)
+  .catch((e) => { lookReady = null; throw e; }));
+
+export async function getLook(): Promise<Look> {
+  await ensureLook();
+  const [r] = await query<{ data: string }>(`SELECT data FROM balticrp_anketos_look WHERE id=1`);
+  try { return { ...LOOK, ...JSON.parse(r?.data || '{}') }; } catch { return LOOK; }
+}
+
+export async function setLook(look: Look) {
+  await ensureLook();
+  await query(`INSERT INTO balticrp_anketos_look (id,data) VALUES (1,?) ON DUPLICATE KEY UPDATE data=VALUES(data)`, [JSON.stringify(look)]);
 }

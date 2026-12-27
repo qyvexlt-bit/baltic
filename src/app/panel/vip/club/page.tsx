@@ -4,7 +4,7 @@ import { getPanel } from '@/lib/panel';
 import { query } from '@/lib/db';
 import { fmtDate } from '@/lib/format';
 import { getPerks, listGiveaways, recentWins, spinsUsed, wheelPrizes } from '@/lib/vip';
-import { RANK, untilText } from '@/lib/vip-shared';
+import { RANK, untilText, isLifetime } from '@/lib/vip-shared';
 import { Icon } from '@/components/Icon';
 import { Wheel } from '@/components/vip/Wheel';
 import { JoinButton, VanityPlate } from '@/components/vip/ClubForms';
@@ -37,7 +37,7 @@ export default async function Club() {
           <div><small>Full tune</small><b>{perks.tunes}×</b></div>
           <div><small>Numeriai</small><b>{perks.plates}×</b></div>
         </div>
-        <Link className="btn btn-ghost btn-sm" href="/panel/vip">Pratęsti</Link>
+        {!isLifetime(p.vip.expires) && <Link className="btn btn-ghost btn-sm" href="/panel/vip#pratesti">Pratęsti</Link>}
       </div>
 
       <VipNews />

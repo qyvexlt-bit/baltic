@@ -6,7 +6,7 @@ const NAMES: Record<string, string> = {
   panel: 'Apžvalga', stats: 'Statistika', vehicles: 'Transportas', shop: 'Parduotuvė', vip: 'VIP planai', club: 'VIP klubas',
   topup: 'Papildymas', orders: 'Pirkimai', cart: 'Krepšelis', admin: 'Administravimas', products: 'Prekės',
   packages: 'Kreditų paketai', payments: 'Apmokėjimai', players: 'Žaidėjai', users: 'Vartotojai', news: 'Naujienos',
-  database: 'Duomenų bazė', characters: 'Personažai', anketos: 'Anketos', bans: 'Banai', formos: 'Anketų kūrimas', monitoring: 'Monitoringas',
+  database: 'Duomenų bazė', characters: 'Personažai', anketos: 'Anketos', bans: 'Banai', formos: 'Anketų kūrimas', isvaizda: 'Puslapio išvaizda', monitoring: 'Monitoringas',
 };
 
 export function Crumb() {

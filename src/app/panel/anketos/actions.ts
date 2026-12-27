@@ -3,7 +3,8 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { query } from '@/lib/db';
 import { getPanel, requirePanelAdmin } from '@/lib/panel';
-import { ensureForms, BANNER, type Form } from '@/lib/forms';
+import { ensureForms, setLook, BANNER, type Form } from '@/lib/forms';
+import { LOOK } from '@/lib/look';
 import { parseQuestions } from '@/lib/form-shared';
 import { uploadImage } from '../admin/actions';
 
@@ -87,4 +88,22 @@ export async function deleteForm(fd: FormData) {
   const id = Number(fd.get('id'));
   const res: any = await query(`DELETE FROM balticrp_forms WHERE id=? AND NOT EXISTS (SELECT 1 FROM balticrp_applications WHERE form_id=?)`, [id, id]);
   redirect(`${ADMIN}/formos?m=${res.affectedRows ? 'deleted' : 'used'}`);
+}
+
+export async function saveLook(fd: FormData) {
+  await requirePanelAdmin();
+  let header = text(fd, 'header', 2_000_000);
+  if (header.startsWith('data:')) header = (await uploadImage(header)) || '';
+  const accent = text(fd, 'accent', 7);
+  await setLook({
+    title: text(fd, 'title', 60) || LOOK.title,
+    intro: text(fd, 'intro', 500),
+    header,
+    accent: /^#[0-9a-f]{6}$/i.test(accent) ? accent : LOOK.accent,
+    layout: fd.get('layout') === 'list' ? 'list' : 'grid',
+    images: !!fd.get('images'),
+    button: text(fd, 'button', 30) || LOOK.button,
+  });
+  revalidatePath('/anketos');
+  redirect(`${ADMIN}/isvaizda?m=saved`);
 }

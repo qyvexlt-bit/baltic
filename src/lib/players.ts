@@ -21,6 +21,7 @@ export interface VehicleInfo {
   fuel: number | null;
   engine: number | null;
   body: number | null;
+  tuned: boolean;
 }
 
 export interface CharacterInfo {
@@ -166,6 +167,7 @@ export async function loadCharacters(licenses: string[]): Promise<CharacterInfo[
           fuel: pct(data.fuelLevel, 100),
           engine: pct(data.engineHealth, 1000),
           body: pct(data.bodyHealth, 1000),
+          tuned: data.modEngine === 3 && data.modBrakes === 2 && data.modTransmission === 2 && data.modSuspension === 3 && data.modArmor === 4 && data.modTurbo === true,
         };
       });
     return {

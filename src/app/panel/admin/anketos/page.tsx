@@ -26,7 +26,7 @@ export default async function Page({ searchParams }: { searchParams: { s?: strin
   );
   return (
     <div className="an-narrow">
-      <div className="page-head"><h1>Anketos</h1><Link className="btn btn-ghost btn-sm" href="/panel/admin/anketos/formos">Kurti ir redaguoti anketas</Link></div>
+      <div className="page-head"><h1>Anketos</h1><Link className="btn btn-ghost btn-sm" href="/panel/admin/anketos/formos">Kurti ir redaguoti anketas</Link><Link className="btn btn-ghost btn-sm" href="/panel/admin/anketos/isvaizda">Keisti išvaizdą</Link></div>
       {searchParams.m === 'done' && <div className="alert ok">Sprendimas išsaugotas. Laukiančių anketų nebeliko.</div>}
       <div className="an-row">
         {tab('pending', `Laukia (${counts.pending || 0})`)}{tab('accepted', `Priimtos (${counts.accepted || 0})`)}{tab('rejected', `Atmestos (${counts.rejected || 0})`)}{tab('all', 'Visos')}

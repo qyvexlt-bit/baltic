@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { query } from '@/lib/db';
 import { getPanel } from '@/lib/panel';
-import { ensureForms, type Form } from '@/lib/forms';
+import { ensureForms, getLook, type Form } from '@/lib/forms';
 import { parseQuestions, STATUS, when } from '@/lib/form-shared';
+import { lookStyle } from '@/lib/look';
 import { withdraw } from './actions';
 
 type Mine = { id: number; form_id: number; title: string; status: string; answers: string; reason: string | null; sent: number; decided: number | null };
@@ -14,10 +15,13 @@ export default async function Page({ searchParams }: { searchParams: { m?: strin
   const mine = await query<Mine>(
     `SELECT a.id,a.form_id,f.title,a.status,a.answers,a.reason,UNIX_TIMESTAMP(a.created_at) sent,UNIX_TIMESTAMP(a.decided_at) decided
      FROM balticrp_applications a JOIN balticrp_forms f ON f.id=a.form_id WHERE a.discord_id=? ORDER BY a.id DESC LIMIT 20`, [p.user.discordId]);
+  const look = await getLook();
   const now = Date.now() / 1000;
   return (
-    <>
-      <div className="page-head"><h1>Anketos</h1></div>
+    <div className={`an-view ${look.layout}`} style={lookStyle(look.accent)}>
+      {look.header && <img className="an-cover" src={look.header} alt="" />}
+      <div className="page-head"><h1>{look.title}</h1></div>
+      {look.intro && <p className="muted an-wrap an-intro">{look.intro}</p>}
       {searchParams.m === 'withdrawn' && <div className="alert ok">Anketa atšaukta.</div>}
       <div className="an-grid">
         {forms.map((f) => {
@@ -27,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: { m?: strin
           const until = no && f.cooldown_days ? Number(no.decided) + f.cooldown_days * 86400 : 0;
           return (
             <div key={f.id} className="card an-card">
-              <img src={f.banner} alt="" />
+              {look.images && <img src={f.banner} alt="" />}
               <div className="an-body">
                 <h3>{f.title}</h3>
                 <p className="muted">{f.description}</p>
@@ -35,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: { m?: strin
                 {!f.is_open ? <span className="badge bad">Uždaryta</span>
                   : waiting ? <span className="badge warn">Tavo anketa laukia sprendimo</span>
                   : until > now ? <span className="badge">Vėl galėsi pildyti {when(until)}</span>
-                  : <Link className="btn btn-primary" href={`/panel/anketos/${f.slug}`}>Pildyti anketą</Link>}
+                  : <Link className="btn btn-primary" href={`/panel/anketos/${f.slug}`}>{look.button}</Link>}
               </div>
             </div>
           );
@@ -66,6 +70,6 @@ export default async function Page({ searchParams }: { searchParams: { m?: strin
           </details>
         ))}
       </div>
-    </>
+    </div>
   );
 }

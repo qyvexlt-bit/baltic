@@ -3,7 +3,7 @@ import { CarImg } from './CarImg';
 import { stockImage } from '@/lib/stock-image';
 import type { VehicleInfo } from '@/lib/players';
 
-const STATE = { garage: ['Garaže', 'ok'], out: ['Išvažiavęs', 'warn'], pound: ['Aikštelėje', 'bad'] } as const;
+const STATE = { garage: ['Garaže', 'ok'], out: ['Išvažiavęs', 'warn'], pound: ['Konfiskuota', 'bad'] } as const;
 
 function Bar({ label, v }: { label: string; v: number | null }) {
   if (v === null) return null;
