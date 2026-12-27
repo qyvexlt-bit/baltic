@@ -2,7 +2,7 @@
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { CHAR_COOKIE, getPanel } from '@/lib/panel';
-import { buyVip, checkout, createCustomPaymentCode, createPaymentCode, fullTune } from '@/lib/shop';
+import { checkout, createCustomPaymentCode, createPaymentCode, fullTune } from '@/lib/shop';
 
 export async function setCharacter(formData: FormData) {
   const p = await getPanel();
@@ -13,18 +13,10 @@ export async function setCharacter(formData: FormData) {
   revalidatePath('/panel', 'layout');
 }
 
-export async function doCheckout(items: { id: number; qty: number }[]) {
+export async function doCheckout(items: { id: number; qty: number }[], vipId?: number) {
   const p = await getPanel();
   if (!p.active) return { ok: false as const, message: 'Nėra aktyvaus personažo.' };
-  const r = await checkout(p.user.discordId, p.active.identifier, `${p.active.firstname} ${p.active.lastname}`, items);
-  revalidatePath('/panel', 'layout');
-  return r;
-}
-
-export async function doBuyVip(planId: number) {
-  const p = await getPanel();
-  if (!p.active) return { ok: false as const, message: 'Nėra aktyvaus personažo.' };
-  const r = await buyVip(p.user.discordId, p.active.identifier, `${p.active.firstname} ${p.active.lastname}`, planId);
+  const r = await checkout(p.user.discordId, p.active.identifier, `${p.active.firstname} ${p.active.lastname}`, items, vipId);
   revalidatePath('/panel', 'layout');
   return r;
 }

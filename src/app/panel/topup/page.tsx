@@ -4,7 +4,8 @@ import { query } from '@/lib/db';
 import { getPanel } from '@/lib/panel';
 import { listPackages } from '@/lib/shop';
 import { fmtDate } from '@/lib/format';
-import { BuyPackage } from '@/components/BuyButtons';
+import Link from 'next/link';
+import { PayButton } from '@/components/PaySwipe';
 import { CustomCredits } from '@/components/CustomCredits';
 import { CREDITS_PER_EUR, fmtEur } from '@/lib/credits';
 
@@ -20,7 +21,7 @@ export default async function Topup() {
     <>
       <div className="card pad2">
         <h4>Išsirink kreditų paketą</h4>
-        <p className="muted small">{CREDITS_PER_EUR} kreditų = 1 €. Gausi kodą, o administracija jį patvirtins, kai apmokėsi.</p>
+        <p className="muted small">{CREDITS_PER_EUR} kreditų = 1 €. Paspaudęs „Pirkti“ pateksi į mokėjimo puslapį su žingsniais.</p>
         <div className="pkgs">
           {pk.map((x) => (
             <div className={`card pkg ${x.popular ? 'pop' : ''}`} key={x.id}>
@@ -29,7 +30,7 @@ export default async function Topup() {
               <span className="coin"><CreditArt size={28} /></span>
               <b>{x.credits} kreditų</b>
               {x.bonus > 0 && <small className="gt">+{x.bonus} nemokami</small>}
-              <div className="prow"><span>{fmtEur(x.price)}</span><BuyPackage packageId={x.id} primary={x.popular} /></div>
+              <div className="prow"><span>{fmtEur(x.price)}</span><PayButton href={`/panel/topup/pay?p=${x.id}`} label={`${x.credits} kr.`} price={fmtEur(x.price)} primary={x.popular} /></div>
             </div>
           ))}
           {pk.length === 0 && <p className="muted">Paketų dar nėra.</p>}
@@ -41,7 +42,7 @@ export default async function Topup() {
       <div className="card pad2">
         <h4>Kaip apmokėti?</h4>
         <ol className="how">
-          <li><i>1</i><span>Pasirink paketą arba įrašyk savo kiekį ir gauk kodą (pvz. <code>BRP-7K3M9Q</code>).</span></li>
+          <li><i>1</i><span>Pasirink paketą ar savo kiekį ir mokėjimo puslapyje gauk kodą (pvz. <code>BRP-7K3M9Q</code>).</span></li>
           <li><i>2</i><span>Discord serverio <a href={cfg.invite} target="_blank" rel="noreferrer" className="lnk">Paramos centre</a> spausk „Apmokėjimas“ ir įvesk kodą.</span></li>
           <li><i>3</i><span>Pasirink PayPal – botas parodys sumą, el. paštą ir paskirtį.</span></li>
           <li><i>4</i><span>Apmokėjus administracija patvirtina, o kreditai įskaitomi.</span></li>
@@ -54,7 +55,7 @@ export default async function Topup() {
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th>Kodas</th><th>Kreditai</th><th>Kaina</th><th>Būsena</th><th>Sukurta</th></tr></thead>
             <tbody>{codes.map((c: any) => (
-              <tr key={c.code}><td><code>{c.code}</code></td><td>{c.credits}{c.bonus > 0 ? ` +${c.bonus}` : ''}</td><td>{fmtEur(Number(c.price_eur))}</td>
+              <tr key={c.code}><td><Link className="lnk" href={`/panel/topup/pay?code=${c.code}`}><code>{c.code}</code></Link></td><td>{c.credits}{c.bonus > 0 ? ` +${c.bonus}` : ''}</td><td>{fmtEur(Number(c.price_eur))}</td>
                 <td><span className={`badge ${ST[c.status][1]}`}>{ST[c.status][0]}</span></td><td>{fmtDate(c.created_at)}</td></tr>))}</tbody>
           </table></div>
         </div>

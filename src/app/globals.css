@@ -724,3 +724,40 @@ h4 span.emoji.ibox{width:26px;height:26px;border-radius:7px}
   .cart-row .cart-sum{grid-column:2/4;grid-row:2;justify-self:end}
 }
 .prow .add-btn span.add-label,.prow .add-btn span.add-run{color:#fff;font-size:inherit;font-weight:inherit}
+
+.cart-h{margin:6px 0 0}
+.qty-one{color:var(--mut);font-size:13px;text-align:center;min-width:92px}
+@media(max-width:600px){.cart-row .qty-one{grid-column:1/3;grid-row:2;justify-self:start;min-width:0}}
+
+/* ===== mokėjimas: kortelė pervažiuoja ekraną ===== */
+.swipe{position:fixed;inset:0;z-index:200;overflow:hidden;pointer-events:all}
+.swipe-wipe{position:absolute;top:0;bottom:0;left:-30%;width:160%;background:linear-gradient(105deg,#0c1a12,#0a0f0c 55%,#132a1c);transform:translateX(-105%) skewX(-10deg)}
+.swipe-card{position:absolute;left:0;top:calc(50% - 85px);width:270px;height:170px;border-radius:18px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;color:#eafff1;
+  background:linear-gradient(135deg,#2a8a52,#14532d 55%,#0b2a18);border:1px solid rgba(255,255,255,.18);box-shadow:0 30px 70px rgba(0,0,0,.6);transform:translateX(-320px)}
+.swipe-card b{font-style:italic;font-weight:900;font-size:18px}
+.swipe-card i{width:38px;height:28px;border-radius:6px;background:linear-gradient(135deg,#f0d79a,#b8934a)}
+.swipe-card div{display:flex;justify-content:space-between;font-weight:700}
+
+.pay{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start}
+.pay-left{display:flex;flex-direction:column;gap:14px}
+.paycard{aspect-ratio:1.6;border-radius:18px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;color:#eafff1;position:relative;overflow:hidden;
+  background:linear-gradient(135deg,#2a8a52,#14532d 55%,#0b2a18);border:1px solid rgba(255,255,255,.16);animation:cardin .7s cubic-bezier(.2,.8,.2,1) both}
+.paycard::after{content:'';position:absolute;top:-40%;bottom:-40%;width:60px;left:-30%;background:rgba(255,255,255,.14);transform:rotate(18deg);animation:shine 3.5s ease-in-out .8s infinite}
+@keyframes shine{40%,100%{left:130%}}
+@keyframes cardin{from{opacity:0;transform:translateX(-60px) rotate(-8deg)}}
+.paycard-top{display:flex;justify-content:space-between;align-items:center;font-style:italic;font-weight:900}
+.paycard-num{font:800 24px ui-monospace,Consolas,monospace;letter-spacing:.1em;user-select:all}
+.paycard-bot{display:flex;justify-content:space-between;gap:10px}
+.paycard-bot small{display:block;opacity:.7;font-size:11px}
+.guide{display:flex;flex-direction:column;list-style:none}
+.guide li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:14px;position:relative;padding-bottom:22px;animation:rowin .5s cubic-bezier(.2,.8,.2,1) both}
+.guide li:nth-child(2){animation-delay:.08s}.guide li:nth-child(3){animation-delay:.16s}.guide li:nth-child(4){animation-delay:.24s}
+.guide li:last-child{padding-bottom:0}
+.guide li:not(:last-child)::before{content:'';position:absolute;left:17px;top:40px;bottom:4px;width:2px;background:var(--line)}
+.guide li.done:not(:last-child)::before{background:#5f9e76}
+.guide i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;border:1px solid var(--line);background:#151a17;color:var(--mut)}
+.guide li.done i{background:#16a34a;border-color:#16a34a;color:#fff}
+.guide li.now i{border-color:var(--g);color:var(--g);box-shadow:0 0 0 4px rgba(34,197,94,.14)}
+.guide h3{margin:6px 0 4px}.guide p{color:var(--mut);font-size:14px}
+.guide .btn{margin-top:10px}
+@media(max-width:900px){.pay{grid-template-columns:1fr}.paycard{max-width:360px}}

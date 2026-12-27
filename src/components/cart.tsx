@@ -1,5 +1,6 @@
 'use client';
 import { CartArt } from './Art';
+import { Icon } from './Icon';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -74,18 +75,28 @@ export function CartBadge() {
   );
 }
 
-export function AddToCart({ id }: { id: number }) {
+/**
+ * Raktai krepšelyje: „12“ – prekė, „v3“ – VIP planas.
+ */
+export function AddToCart({ id, label = 'Į krepšelį', className = '' }: {
+  id: number | string; label?: string; className?: string;
+}) {
   const [done, setDone] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <button
       type="button"
-      className={`btn btn-primary btn-sm add-btn ${done ? 'added' : ''}`}
+      className={`btn btn-primary btn-sm add-btn ${className} ${done ? 'added' : ''}`}
       aria-live="polite"
       onClick={(e) => {
         const c = read();
-        c[id] = Math.min((c[id] || 0) + 1, 20);
+        const key = String(id);
+        if (key.startsWith('v')) {
+          // VIP gali būti tik vienas: kitas planas pakeistų pirmąjį
+          for (const k of Object.keys(c)) if (k.startsWith('v')) delete c[k];
+          c[key] = 1;
+        } else c[key] = Math.min((c[key] || 0) + 1, 20);
         write(c);
         driveToBadge(e.currentTarget);
         setDone((d) => d + 1);
@@ -93,7 +104,7 @@ export function AddToCart({ id }: { id: number }) {
         timer.current = setTimeout(() => setDone(0), 1400);
       }}
     >
-      <span className="add-label">{done ? 'Pridėta' : 'Į krepšelį'}</span>
+      <span className="add-label">{done ? 'Pridėta' : label}</span>
       {done > 0 && <span className="add-run rolling" key={done}><CartArt size={20} load={1} /></span>}
     </button>
   );
@@ -128,105 +139,147 @@ function CreditTrack({ total, credits, pending }: { total: number; credits: numb
   );
 }
 
-interface P { id: number; name: string; price: number; image_url: string | null }
 
-export function CartView({ credits }: { credits: number }) {
+interface Row {
+  key: string; id: number; name: string; note: string; price: number; qty: number; max: number;
+  image: string | null; vip?: boolean; tier?: string;
+}
+interface Info {
+  products: { id: number; name: string; price: number; image_url: string | null }[];
+  vips: { id: number; name: string; tier: string; price: number; days: number }[];
+}
+type Msg = { ok: boolean; text: string } | null;
+
+const kr = (n: number) => `${n.toLocaleString('lt-LT')} kr.`;
+
+function buildRows(cart: CartMap, info: Info): Row[] {
+  const rows: Row[] = [];
+  for (const [key, qty] of Object.entries(cart)) {
+    const kind = /^\D/.test(key) ? key[0] : '';
+    const id = Number(kind ? key.slice(1) : key);
+    const base = { key, id, qty, max: 20, image: null };
+    if (kind === 'v') {
+      const v = info.vips.find((x) => x.id === id);
+      if (v) rows.push({ ...base, qty: 1, max: 1, vip: true, tier: v.tier, name: `VIP ${v.name}`, note: `${v.days} d.`, price: v.price });
+    } else {
+      const p = info.products.find((x) => x.id === id);
+      if (p) rows.push({ ...base, name: p.name, note: `${kr(p.price)} / vnt.`, price: p.price, image: p.image_url });
+    }
+  }
+  return rows;
+}
+
+export function CartView({ credits, vipTier }: { credits: number; vipTier?: string | null }) {
   const cart = useCart();
   const router = useRouter();
-  const [products, setProducts] = useState<P[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [info, setInfo] = useState<Info | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [msg, setMsg] = useState<Msg>(null);
   const [pending, start] = useTransition();
-  const ids = cart ? Object.keys(cart).join(',') : null;
+  const keys = cart ? Object.keys(cart).sort().join(',') : null;
 
   useEffect(() => {
-    if (ids === null) return;
-    if (!ids) { setProducts([]); setLoaded(true); return; }
-    fetch(`/api/shop/products?ids=${ids}`).then((r) => r.json()).then((d) => { setProducts(d.products || []); setLoaded(true); }).catch(() => setLoaded(true));
-  }, [ids]);
+    if (keys === null) return;
+    let off = false;
+    const list = keys.split(',');
+    const pick = (re: RegExp) => list.filter((k) => re.test(k)).map((k) => k.replace(/^\D/, '')).join(',');
+    fetch(`/api/shop/products?ids=${pick(/^\d/)}&vip=${pick(/^v/)}`)
+      .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
+      .then((d: Info) => {
+        if (off) return;
+        setFailed(false);
+        setInfo(d);
+        // išmetam tai, kas nebeparduodama, kad neliktų „vaiduoklių“ skaičiuke
+        const c = read();
+        const known = new Set(buildRows(c, d).map((r) => r.key));
+        const gone = list.filter((k) => k && c[k] && !known.has(k));
+        if (gone.length) {
+          gone.forEach((k) => delete c[k]);
+          write(c);
+          setMsg({ ok: false, text: 'Kai kurių prekių nebeparduodama, jos išimtos iš krepšelio.' });
+        }
+      })
+      .catch(() => { if (!off) setFailed(true); });
+    return () => { off = true; };
+  }, [keys]);
 
-  const rows = products.filter((p) => cart?.[p.id]);
-  const total = rows.reduce((n, p) => n + p.price * (cart?.[p.id] ?? 0), 0);
-  const items = rows.reduce((n, p) => n + (cart?.[p.id] ?? 0), 0);
+  const rows = cart && info ? buildRows(cart, info) : [];
+  const total = rows.reduce((n, r) => n + r.price * r.qty, 0);
   const short = total - credits;
-  const kr = (n: number) => `${n.toLocaleString('lt-LT')} kr.`;
+  const vip = rows.find((r) => r.vip);
+  const replaces = vip && vipTier && vip.tier !== vipTier;
 
-  const setQty = (id: number, q: number) => {
+  const setQty = (r: Row, q: number) => {
     setMsg(null);
     const c = read();
-    if (q <= 0) delete c[id]; else c[id] = Math.min(q, 20);
+    if (q <= 0) delete c[r.key]; else c[r.key] = Math.min(q, r.max);
     write(c);
   };
+  const buy = () =>
+    start(async () => {
+      const r = await doCheckout(rows.filter((x) => !x.vip).map((x) => ({ id: x.id, qty: x.qty })), vip?.id);
+      setMsg({ ok: r.ok, text: r.message });
+      if (r.ok) { write({}); router.refresh(); }
+    });
 
-  if (!cart || !loaded) {
+  if (failed) return <div className="card empty"><h3>Nepavyko užkrauti krepšelio</h3><button type="button" className="btn btn-ghost" onClick={() => location.reload()}>Bandyti dar kartą</button></div>;
+  if (!cart || !info || (Object.keys(cart).length > 0 && rows.length === 0)) {
     return <div className="card empty"><CartScene mode="idle" /><p className="muted">Kraunama…</p></div>;
   }
 
   if (rows.length === 0) {
-    return msg?.ok ? (
-      <div className="card empty" role="status">
-        <CartScene mode="go" />
-        <h3>Pirkinys išvažiavo</h3>
-        <p className="muted">{msg.text}</p>
-        <Link className="btn btn-ghost" href="/panel/shop">Grįžti į parduotuvę</Link>
-      </div>
-    ) : (
+    return (
       <div className="card empty">
-        <CartScene mode="idle" />
-        <h3>Krepšelis tuščias</h3>
-        <p className="muted">Pridėk prekių iš parduotuvės.</p>
-        <Link className="btn btn-primary" href="/panel/shop">Į parduotuvę</Link>
+        <CartScene mode={msg?.ok ? 'go' : 'idle'} />
+        <h3>{msg?.ok ? 'Pirkinys išvažiavo' : 'Krepšelis tuščias'}</h3>
+        <p className="muted" role="status">{msg?.text ?? 'Pridėk prekių ar VIP planą.'}</p>
+        <div className="chips">
+          <Link className="btn btn-primary" href="/panel/shop">Į parduotuvę</Link>
+          <Link className="btn btn-ghost" href="/panel/vip">VIP planai</Link>
+        </div>
       </div>
     );
   }
 
+  const line = (r: Row) => (
+    <div className="card cart-row" key={r.key}>
+      <div className="cart-pic">
+        {r.image ? <CarImg src={r.image} fallback={<CartArt size={28} />} />
+          : r.vip ? <Icon name="vip" size={28} /> : <CartArt size={28} />}
+      </div>
+      <div className="cart-name"><b>{r.name}</b><small>{r.note}</small></div>
+      {r.max > 1 ? (
+        <div className="qty">
+          <button type="button" aria-label="Mažiau" onClick={() => setQty(r, r.qty - 1)}>−</button>
+          <span>{r.qty}</span>
+          <button type="button" aria-label="Daugiau" disabled={r.qty >= r.max} onClick={() => setQty(r, r.qty + 1)}>+</button>
+        </div>
+      ) : <span className="qty-one">1 vnt.</span>}
+      <b className="cart-sum">{kr(r.price * r.qty)}</b>
+      <button type="button" className="cart-del" aria-label={`Išimti: ${r.name}`} onClick={() => setQty(r, 0)}>×</button>
+    </div>
+  );
+
   return (
     <div className="cart-grid">
       <div className="cart-list">
-        {rows.map((p) => (
-          <div className="card cart-row" key={p.id}>
-            <div className="cart-pic">
-              {p.image_url ? <CarImg src={p.image_url} fallback={<CartArt size={28} />} /> : <CartArt size={28} />}
-            </div>
-            <div className="cart-name"><b>{p.name}</b><small>{kr(p.price)} / vnt.</small></div>
-            <div className="qty">
-              <button type="button" aria-label="Mažiau" onClick={() => setQty(p.id, cart[p.id] - 1)}>−</button>
-              <span>{cart[p.id]}</span>
-              <button type="button" aria-label="Daugiau" disabled={cart[p.id] >= 20} onClick={() => setQty(p.id, cart[p.id] + 1)}>+</button>
-            </div>
-            <b className="cart-sum">{kr(p.price * cart[p.id])}</b>
-            <button type="button" className="cart-del" aria-label={`Išimti: ${p.name}`} onClick={() => setQty(p.id, 0)}>×</button>
-          </div>
-        ))}
+        {msg && <div className={`alert ${msg.ok ? 'ok' : 'bad'}`} role="status">{msg.text}</div>}
+        {rows.map(line)}
       </div>
 
       <aside className="card cart-side">
         <h4>Santrauka</h4>
-        {msg && !msg.ok && <div className="alert bad sm" role="alert">{msg.text}</div>}
         <CreditTrack total={total} credits={credits} pending={pending} />
         <dl>
-          <div><dt>Prekės</dt><dd>{items}</dd></div>
           <div><dt>Turi kreditų</dt><dd>{kr(credits)}</dd></div>
           <div className={short > 0 ? 'bad-t' : ''}><dt>{short > 0 ? 'Trūksta' : 'Liks'}</dt><dd>{kr(Math.abs(short))}</dd></div>
           <div className="sum"><dt>Iš viso</dt><dd>{kr(total)}</dd></div>
         </dl>
+        {replaces && <p className="bad-t small">Dabar turi VIP „{vipTier}“. Nupirkus kitą planą, likęs jo laikas dings.</p>}
         {short > 0 ? (
           <Link className="btn btn-primary btn-block" href="/panel/topup">Papildyti kreditus</Link>
         ) : (
-          <button
-            type="button"
-            className="btn btn-primary btn-block"
-            disabled={pending}
-            onClick={() =>
-              start(async () => {
-                const r = await doCheckout(rows.map((p) => ({ id: p.id, qty: cart[p.id] })));
-                setMsg({ ok: r.ok, text: r.message });
-                if (r.ok) { write({}); router.refresh(); }
-              })
-            }
-          >
-            {pending ? 'Vykdoma…' : 'Pirkti'}
-          </button>
+          <button type="button" className="btn btn-primary btn-block" disabled={pending} onClick={buy}>{pending ? 'Vykdoma…' : 'Pirkti'}</button>
         )}
         <Link className="cart-more" href="/panel/shop">Tęsti apsipirkimą</Link>
       </aside>

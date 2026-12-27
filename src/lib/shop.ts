@@ -135,14 +135,18 @@ export async function listPackages() {
 /* ---------------- pirkimas ---------------- */
 export type Result = { ok: true; message: string } | { ok: false; message: string };
 
-export async function checkout(discordId: string, identifier: string, charName: string, cart: { id: number; qty: number }[]): Promise<Result> {
+export async function checkout(discordId: string, identifier: string, charName: string, cart: { id: number; qty: number }[], vipId?: number): Promise<Result> {
   await ensureSchema();
-  const items = cart.filter((c) => Number.isInteger(c.id) && c.qty >= 1 && c.qty <= 20);
-  if (!items.length) return { ok: false, message: 'Krepšelis tuščias.' };
+  const items = cart.filter((c) => Number.isInteger(c.id) && Number.isInteger(c.qty) && c.qty >= 1 && c.qty <= 20);
+  if (!items.length && !vipId) return { ok: false, message: 'Krepšelis tuščias.' };
   const prods = await listProducts({ ids: items.map((i) => i.id) });
   const byId = new Map(prods.map((p) => [p.id, p]));
   if (items.some((i) => !byId.has(i.id))) return { ok: false, message: 'Kai kurių prekių nebeparduodama. Atnaujink krepšelį.' };
-  const total = items.reduce((n, i) => n + byId.get(i.id)!.price * i.qty, 0);
+  const plan = vipId
+    ? (await query<any>(`SELECT id, name, tier, price, days FROM balticrp_vip_plans WHERE id = ? AND enabled = 1`, [vipId]))[0]
+    : null;
+  if (vipId && !plan) return { ok: false, message: 'VIP planas nebeparduodamas. Išimk jį iš krepšelio.' };
+  const total = items.reduce((n, i) => n + byId.get(i.id)!.price * i.qty, 0) + Number(plan?.price ?? 0);
 
   const conn = await pool().getConnection();
   try {
@@ -172,39 +176,20 @@ export async function checkout(discordId: string, identifier: string, charName: 
         [orderId, p.id, p.name, p.type, it.qty, p.price, status, plates.length ? `Numeriai: ${plates.join(', ')}` : null]);
       await conn.query(`UPDATE balticrp_shop_products SET sold = sold + ? WHERE id = ?`, [it.qty, p.id]);
     }
+    if (plan) {
+      await giveVip(conn, identifier, plan.tier, Number(plan.days));
+      await conn.query(
+        `INSERT INTO balticrp_order_items (order_id, product_id, name, kind, qty, price, status, info) VALUES (?, NULL, ?, 'vip', 1, ?, 'delivered', ?)`,
+        [orderId, `VIP ${plan.name}`, plan.price, `+${plan.days} d.`]);
+    }
     await conn.commit();
-    return { ok: true, message: `Pirkimas sėkmingas! Nuskaičiuota ${total} kr. Automobiliai jau garaže, kitas prekes išduos administracija.` };
+    const done = [`Nuskaičiuota ${total} kr.`];
+    if (plan) done.push(`VIP „${plan.name}“ aktyvuotas ${plan.days} d.`);
+    if (items.length) done.push('Automobiliai jau garaže, kitas prekes išduos administracija.');
+    return { ok: true, message: done.join(' ') };
   } catch (e) {
     await conn.rollback().catch(() => {});
     console.error('checkout klaida:', e);
-    return { ok: false, message: 'Įvyko klaida. Kreditai nenuskaičiuoti.' };
-  } finally {
-    conn.release();
-  }
-}
-
-export async function buyVip(discordId: string, identifier: string, charName: string, planId: number): Promise<Result> {
-  await ensureSchema();
-  const plans = await query<any>(`SELECT id, name, tier, price, days FROM balticrp_vip_plans WHERE id = ? AND enabled = 1`, [planId]);
-  const plan = plans[0];
-  if (!plan) return { ok: false, message: 'Planas nerastas.' };
-  const conn = await pool().getConnection();
-  try {
-    await conn.beginTransaction();
-    if (!(await spendCredits(conn, identifier, Number(plan.price)))) {
-      await conn.rollback();
-      return { ok: false, message: 'Nepakanka kreditų. Papildyk balansą.' };
-    }
-    await giveVip(conn, identifier, plan.tier, Number(plan.days));
-    const [ord] = await conn.query(`INSERT INTO balticrp_orders (discord_id, identifier, char_name, total) VALUES (?, ?, ?, ?)`, [discordId, identifier, charName, plan.price]);
-    await conn.query(
-      `INSERT INTO balticrp_order_items (order_id, product_id, name, kind, qty, price, status, info) VALUES (?, NULL, ?, 'vip', 1, ?, 'delivered', ?)`,
-      [(ord as any).insertId, `VIP ${plan.name}`, plan.price, `+${plan.days} d.`]);
-    await conn.commit();
-    return { ok: true, message: `VIP „${plan.name}“ aktyvuotas ${plan.days} d.` };
-  } catch (e) {
-    await conn.rollback().catch(() => {});
-    console.error('VIP klaida:', e);
     return { ok: false, message: 'Įvyko klaida. Kreditai nenuskaičiuoti.' };
   } finally {
     conn.release();
