@@ -1,5 +1,6 @@
 'use client';
 import { CartArt } from './Art';
+import { discounted, durationText } from '@/lib/vip-shared';
 import { Icon } from './Icon';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
@@ -160,7 +161,7 @@ function buildRows(cart: CartMap, info: Info): Row[] {
     const base = { key, id, qty, max: 20, image: null };
     if (kind === 'v') {
       const v = info.vips.find((x) => x.id === id);
-      if (v) rows.push({ ...base, qty: 1, max: 1, vip: true, tier: v.tier, name: `VIP ${v.name}`, note: `${v.days} d.`, price: v.price });
+      if (v) rows.push({ ...base, qty: 1, max: 1, vip: true, tier: v.tier, name: `VIP ${v.name}`, note: 'Pasirink trukmę', price: v.price });
     } else {
       const p = info.products.find((x) => x.id === id);
       if (p) rows.push({ ...base, name: p.name, note: `${kr(p.price)} / vnt.`, price: p.price, image: p.image_url });
@@ -169,7 +170,7 @@ function buildRows(cart: CartMap, info: Info): Row[] {
   return rows;
 }
 
-export function CartView({ credits, vipTier }: { credits: number; vipTier?: string | null }) {
+export function CartView({ credits, vipTier, discount = 0 }: { credits: number; vipTier?: string | null; discount?: number }) {
   const cart = useCart();
   const router = useRouter();
   const [info, setInfo] = useState<Info | null>(null);
@@ -204,7 +205,10 @@ export function CartView({ credits, vipTier }: { credits: number; vipTier?: stri
   }, [keys]);
 
   const rows = cart && info ? buildRows(cart, info) : [];
-  const total = rows.reduce((n, r) => n + r.price * r.qty, 0);
+  // ta pati formulė kaip serveryje; VIP planams nuolaida netaikoma
+  const unit = (r: Row) => (r.vip ? r.price : discounted(r.price, discount));
+  const total = rows.reduce((n, r) => n + unit(r) * r.qty, 0);
+  const saved = rows.reduce((n, r) => n + (r.price - unit(r)) * r.qty, 0);
   const short = total - credits;
   const vip = rows.find((r) => r.vip);
   const replaces = vip && vipTier && vip.tier !== vipTier;
@@ -213,6 +217,14 @@ export function CartView({ credits, vipTier }: { credits: number; vipTier?: stri
     setMsg(null);
     const c = read();
     if (q <= 0) delete c[r.key]; else c[r.key] = Math.min(q, r.max);
+    write(c);
+  };
+  // kita to paties VIP lygio trukmė: krepšelyje pakeičiamas plano raktas
+  const pickPlan = (old: string, id: number) => {
+    setMsg(null);
+    const c = read();
+    delete c[old];
+    c[`v${id}`] = 1;
     write(c);
   };
   const buy = () =>
@@ -235,14 +247,14 @@ export function CartView({ credits, vipTier }: { credits: number; vipTier?: stri
         <p className="muted" role="status">{msg?.text ?? 'Pridėk prekių ar VIP planą.'}</p>
         <div className="chips">
           <Link className="btn btn-primary" href="/panel/shop">Į parduotuvę</Link>
-          <Link className="btn btn-ghost" href="/panel/vip">VIP planai</Link>
+          {vipTier ? <Link className="btn btn-ghost" href="/panel/vip/club">VIP klubas</Link> : <Link className="btn btn-ghost" href="/panel/vip">VIP planai</Link>}
         </div>
       </div>
     );
   }
 
   const line = (r: Row) => (
-    <div className="card cart-row" key={r.key}>
+    <div className={`card cart-row ${r.vip ? 'is-vip' : ''}`} key={r.vip ? 'vip' : r.key}>
       <div className="cart-pic">
         {r.image ? <CarImg src={r.image} fallback={<CartArt size={28} />} />
           : r.vip ? <Icon name="vip" size={28} /> : <CartArt size={28} />}
@@ -255,8 +267,18 @@ export function CartView({ credits, vipTier }: { credits: number; vipTier?: stri
           <button type="button" aria-label="Daugiau" disabled={r.qty >= r.max} onClick={() => setQty(r, r.qty + 1)}>+</button>
         </div>
       ) : <span className="qty-one">1 vnt.</span>}
-      <b className="cart-sum">{kr(r.price * r.qty)}</b>
+      <b className="cart-sum">{unit(r) < r.price && <s>{kr(r.price * r.qty)}</s>}{kr(unit(r) * r.qty)}</b>
       <button type="button" className="cart-del" aria-label={`Išimti: ${r.name}`} onClick={() => setQty(r, 0)}>×</button>
+      {r.vip && (
+        <div className="dur" role="radiogroup" aria-label="VIP trukmė">
+          {info.vips.filter((v) => v.tier === r.tier).map((v) => (
+            <button type="button" key={v.id} role="radio" aria-checked={v.id === r.id} disabled={pending}
+              className={v.id === r.id ? 'on' : ''} onClick={() => pickPlan(r.key, v.id)}>
+              <span>{durationText(v.days)}</span><b>{kr(v.price)}</b>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 
@@ -271,6 +293,7 @@ export function CartView({ credits, vipTier }: { credits: number; vipTier?: stri
         <h4>Santrauka</h4>
         <CreditTrack total={total} credits={credits} pending={pending} />
         <dl>
+          {saved > 0 && <div className="ok-t"><dt>VIP nuolaida −{discount}%</dt><dd>−{kr(saved)}</dd></div>}
           <div><dt>Turi kreditų</dt><dd>{kr(credits)}</dd></div>
           <div className={short > 0 ? 'bad-t' : ''}><dt>{short > 0 ? 'Trūksta' : 'Liks'}</dt><dd>{kr(Math.abs(short))}</dd></div>
           <div className="sum"><dt>Iš viso</dt><dd>{kr(total)}</dd></div>

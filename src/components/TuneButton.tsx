@@ -10,10 +10,10 @@ export function TuneButton({ plate, price, stored }: { plate: string; price: num
     <>
       <button type="button" className="btn btn-primary btn-sm btn-block" disabled={pending || !stored}
         onClick={async () => {
-          if (!(await ask(`Uždėti full tune mašinai ${plate} už ${price} kr.?`))) return;
+          if (!(await ask(`Uždėti full tune mašinai ${plate} ${price ? `už ${price} kr.` : 'nemokamai (VIP)'}?`))) return;
           start(async () => setMsg(await doFullTune(plate)));
         }}>
-        {!stored ? 'Full tune: pirma į garažą' : pending ? 'Vykdoma…' : `Full tune • ${price} kr.`}
+        {!stored ? 'Full tune: pirma į garažą' : pending ? 'Vykdoma…' : price ? `Full tune • ${price} kr.` : 'Full tune • nemokamai'}
       </button>
       {msg && <div className={`alert sm ${msg.ok ? 'ok' : 'bad'}`}>{msg.message}</div>}
     </>

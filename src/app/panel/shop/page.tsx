@@ -9,6 +9,7 @@ export default async function Shop() {
   return (
     <>
       <h1 className="ph">Parduotuvė</h1>
+      {!!p.tier?.discount && <div className="alert ok">Tavo {p.tier.name} nuolaida −{p.tier.discount}% pritaikoma krepšelyje.</div>}
       {products.length === 0 ? (
         <div className="card empty"><h3>Parduotuvė dar tuščia</h3><p className="muted">Administratorius dar nepridėjo prekių.</p></div>
       ) : (

@@ -13,8 +13,10 @@ export async function GET(req: NextRequest) {
     listProducts({ ids }),
     vip.length ? listVipPlans() : [],
   ]);
+  const tiers = new Set(vips.filter((v: { id: number }) => vip.includes(v.id)).map((v: { tier: string }) => v.tier));
   return NextResponse.json({
     products,
-    vips: vips.filter((v: { id: number }) => vip.includes(v.id)),
+    // visos pasirinkto lygio trukmės, kad krepšelyje būtų galima perjungti
+    vips: vips.filter((v: { tier: string }) => tiers.has(v.tier)),
   });
 }

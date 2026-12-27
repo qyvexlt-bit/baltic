@@ -1,5 +1,6 @@
 import mysql, { Pool, RowDataPacket } from 'mysql2/promise';
 import { cfg } from './config';
+import { seedVip } from './vip-seed';
 
 const g = globalThis as unknown as { __brpPool?: Pool; __brpSchema?: Promise<void> };
 
@@ -154,6 +155,31 @@ export function ensureSchema(): Promise<void> {
         await p.query(`ALTER TABLE balticrp_payment_codes ADD COLUMN ${name} ${type} DEFAULT NULL`)
           .catch((e: any) => { if (e?.code !== 'ER_DUP_FIELDNAME') throw e; });
       }
+      // ---- VIP lygiai, ratas, privilegijos, giveaway ----
+      for (const sql of [
+        `CREATE TABLE IF NOT EXISTS balticrp_vip_tiers (tier VARCHAR(20) NOT NULL PRIMARY KEY, name VARCHAR(40) NOT NULL, color VARCHAR(12) NOT NULL,
+          discount INT NOT NULL DEFAULT 0, spins INT NOT NULL DEFAULT 1, role_id VARCHAR(32) DEFAULT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+        `CREATE TABLE IF NOT EXISTS balticrp_vip_perks (identifier VARCHAR(80) NOT NULL PRIMARY KEY, plates INT NOT NULL DEFAULT 0, tunes INT NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+        `CREATE TABLE IF NOT EXISTS balticrp_wheel_prizes (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, label VARCHAR(60) NOT NULL,
+          kind ENUM('nothing','credits','tune','plate','manual') NOT NULL DEFAULT 'nothing', amount INT NOT NULL DEFAULT 0, weight INT NOT NULL DEFAULT 1,
+          tier ENUM('all','legendary') NOT NULL DEFAULT 'all', sort INT NOT NULL DEFAULT 0, enabled TINYINT(1) NOT NULL DEFAULT 1) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+        `CREATE TABLE IF NOT EXISTS balticrp_wheel_spins (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, identifier VARCHAR(80) NOT NULL, discord_id VARCHAR(32) NOT NULL,
+          day DATE NOT NULL, n INT NOT NULL, prize_label VARCHAR(60) NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY uq_spin (identifier, day, n)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+        `CREATE TABLE IF NOT EXISTS balticrp_vip_giveaways (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(100) NOT NULL, prize VARCHAR(200) NOT NULL,
+          min_tier VARCHAR(20) NOT NULL DEFAULT 'elite', ends_at DATETIME NOT NULL, winner_name VARCHAR(80) DEFAULT NULL, winner_discord VARCHAR(32) DEFAULT NULL,
+          drawn_at DATETIME DEFAULT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+        `CREATE TABLE IF NOT EXISTS balticrp_vip_entries (giveaway_id INT NOT NULL, discord_id VARCHAR(32) NOT NULL, identifier VARCHAR(80) NOT NULL, name VARCHAR(80) DEFAULT NULL,
+          PRIMARY KEY (giveaway_id, discord_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      ]) await p.query(sql);
+      const [vp] = await p.query(`SHOW COLUMNS FROM balticrp_vip_plans`);
+      const vcols = new Set((vp as { Field: string }[]).map((c) => c.Field));
+      for (const name of ['plates', 'tunes']) {
+        if (vcols.has(name)) continue;
+        await p.query(`ALTER TABLE balticrp_vip_plans ADD COLUMN ${name} INT NOT NULL DEFAULT 0`)
+          .catch((e: any) => { if (e?.code !== 'ER_DUP_FIELDNAME') throw e; });
+      }
+      await seedVip(p);
       // senesnėse versijose trūkstami stulpeliai
       const [cols] = await p.query(
         `SELECT COLUMN_NAME AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,

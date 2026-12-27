@@ -1,34 +1,54 @@
+import Link from 'next/link';
 import { getPanel } from '@/lib/panel';
 import { listVipPlans } from '@/lib/shop';
-import { Emoji } from '@/components/Emoji';
+import { listTiers } from '@/lib/vip';
+import { untilText } from '@/lib/vip-shared';
 import { AddToCart } from '@/components/cart';
+import { Icon } from '@/components/Icon';
 
 export default async function VipPage() {
-  const [p, plans] = await Promise.all([getPanel(), listVipPlans()]);
+  const [p, plans, tiers] = await Promise.all([getPanel(), listVipPlans(), listTiers()]);
   return (
     <>
-      <div className="card pad2 vipstat">
-        <Emoji name="vip" size={48} />
-        <div>
-          {p.vip ? (
-            <><h2>VIP aktyvus: {p.vip.tier}</h2><p className="muted">Galioja iki {new Date(p.vip.expires * 1000).toLocaleString('lt-LT', { dateStyle: 'long', timeStyle: 'short' })}. Pirkdamas tą patį planą pratęsi laiką.</p></>
-          ) : (
-            <><h2>VIP neturi</h2><p className="muted">Pasirink planą žemiau. Įsidėk į krepšelį: mokama kreditais, aktyvuojama iškart.</p></>
-          )}
-        </div>
+      <div className="card pad2 row-h">
+        {p.vip ? (
+          <><div><h2>Tavo VIP: {p.tier?.name ?? p.vip.tier}</h2><p className="muted">Galioja {untilText(p.vip.expires)}. Pirkdamas tą patį lygį pratęsi laiką.</p></div>
+            {p.tier && <Link className="btn btn-primary" href="/panel/vip/club">Į VIP klubą</Link>}</>
+        ) : (
+          <div><h2>Pasirink VIP lygį</h2><p className="muted">Mokama kreditais, aktyvuojama iškart. Nupirkęs gausi VIP klubą su ratu ir Discord rolę.</p></div>
+        )}
       </div>
-      {plans.length === 0 ? <div className="card empty"><h3>VIP planų dar nėra</h3></div> : (
-        <div className="vipgrid">
-          {plans.map((pl: any) => (
-            <div className="card vipc" key={pl.id} style={{ borderTopColor: pl.accent }}>
-              <div className="vipc-h"><h3>{pl.name}</h3>{pl.popular && <span className="badge green">Populiariausias</span>}</div>
-              <div className="vipc-p"><b>{pl.price}</b> kr. <small>/ {pl.days} d.</small></div>
-              <ul>{String(pl.perks || '').split('\n').filter(Boolean).map((l: string, i: number) => <li key={i}><span>✓</span>{l}</li>)}</ul>
-              <AddToCart id={`v${pl.id}`} label={`Į krepšelį • ${pl.price} kr.`} className="btn-block" />
-            </div>
-          ))}
-        </div>
-      )}
+
+      <div className="tiers">
+        {tiers.map((t) => {
+          const own = plans.filter((x: any) => x.tier === t.tier);
+          const gift = own[0];
+          const top = t.tier === 'legendary';
+          const prices = own.map((x: any) => Number(x.price));
+          const min = Math.min(...prices), max = Math.max(...prices);
+          const perks = [
+            `${t.spins} VIP rato ${t.spins === 1 ? 'prasukimas' : 'prasukimai'} kasdien`,
+            `${t.discount}% nuolaida parduotuvėje ir full tune`,
+            'Išskirtiniai VIP giveaway',
+            `Discord rolė „${t.name}“`,
+            ...(top ? ['Viskas, ką gauna Elite'] : []),
+            ...(gift?.plates ? [`Vardiniai numeriai ×${gift.plates} su kiekvienu pirkimu`] : []),
+            ...(gift?.tunes ? [`Nemokamas full tune ×${gift.tunes} su kiekvienu pirkimu`] : []),
+            ...String(gift?.perks || '').split('\n').filter(Boolean),
+          ];
+          return (
+            <section key={t.tier} className={`card tier ${top ? 'top' : ''}`} style={{ '--tier': t.color } as React.CSSProperties}>
+              <header><span className="tier-ico"><Icon name="vip" size={28} /></span><div><h3>{t.name}</h3><small>{t.discount}% nuolaida • {t.spins}× ratas per dieną</small></div></header>
+              {gift && <p className="tier-range">{min === max ? <b>{min} kr.</b> : <>nuo <b>{min}</b> iki <b>{max}</b> kreditų</>}</p>}
+              <ul>{perks.map((l, i) => <li key={i}>{l}</li>)}</ul>
+              {gift
+                ? <AddToCart id={`v${gift.id}`} label="Į krepšelį" className="btn-block" />
+                : <p className="muted small">Šiuo metu neparduodama.</p>}
+              {gift && <p className="muted small tier-hint">Trukmę pasirinksi krepšelyje.</p>}
+            </section>
+          );
+        })}
+      </div>
     </>
   );
 }

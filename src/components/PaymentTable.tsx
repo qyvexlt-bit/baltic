@@ -1,6 +1,7 @@
 import { fmtDate } from '@/lib/format';
 import { fmtEur } from '@/lib/credits';
 import { approvePayment, cancelPayment } from '@/app/panel/admin/actions';
+import { ActionButton } from './admin/Actions';
 
 const ST: Record<string, [string, string]> = { pending: ['Laukia', 'warn'], paid: ['Apmokėta', 'ok'], cancelled: ['Atmesta', 'bad'] };
 
@@ -15,8 +16,8 @@ export function PaymentTable({ rows }: { rows: any[] }) {
           <td><span className={`badge ${ST[r.status][1]}`}>{ST[r.status][0]}</span>{r.status === 'pending' && r.reported_at && <><br /><span className="badge ok">Pranešė: apmokėjo</span></>}{r.handled_by && <><br /><small className="muted">{r.handled_by}</small></>}</td>
           <td>{r.status === 'pending' && (
             <div className="acts">
-              <form action={approvePayment}><input type="hidden" name="code" value={r.code} /><button className="btn btn-primary btn-sm">Apmokėta</button></form>
-              <form action={cancelPayment}><input type="hidden" name="code" value={r.code} /><button className="btn btn-danger btn-sm">Atmesti</button></form>
+              <ActionButton action={approvePayment.bind(null, r.code)} confirm={`Ar tikrai gavai pinigus už ${r.code}?`}>Apmokėta</ActionButton>
+              <ActionButton action={cancelPayment.bind(null, r.code)} confirm={`Atmesti kodą ${r.code}?`} className="btn btn-danger btn-sm">Atmesti</ActionButton>
             </div>)}</td></tr>))}</tbody>
     </table></div>
   );

@@ -1,6 +1,7 @@
 'use server';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
+import { joinGiveaway, spinWheel, useVanityPlate } from '@/lib/vip';
 import { CHAR_COOKIE, getPanel } from '@/lib/panel';
 import { checkout, createCustomPaymentCode, createPaymentCode, fullTune, reportPaid } from '@/lib/shop';
 
@@ -49,5 +50,34 @@ export async function doReportPaid(code: string) {
   const p = await getPanel();
   const r = await reportPaid(p.user.discordId, String(code));
   revalidatePath('/panel/topup/pay');
+  return r;
+}
+
+const me = async () => {
+  const p = await getPanel();
+  return p.active ? { id: p.user.discordId, identifier: p.active.identifier, name: `${p.active.firstname} ${p.active.lastname}` } : null;
+};
+const NO_CHAR = { ok: false as const, message: 'Nėra aktyvaus personažo.' };
+
+export async function doSpin() {
+  const u = await me();
+  if (!u) return NO_CHAR;
+  // puslapio čia neperkraunam: tai padaro naršyklė, kai ratas sustoja
+  return spinWheel(u.id, u.identifier, u.name);
+}
+
+export async function doVanityPlate(old: string, next: string) {
+  const u = await me();
+  if (!u) return NO_CHAR;
+  const r = await useVanityPlate(u.id, u.identifier, u.name, String(old), String(next));
+  revalidatePath('/panel', 'layout');
+  return r;
+}
+
+export async function doJoinGiveaway(id: number) {
+  const u = await me();
+  if (!u) return NO_CHAR;
+  const r = await joinGiveaway(u.id, u.identifier, u.name, Number(id));
+  revalidatePath('/panel/vip/club');
   return r;
 }

@@ -2,13 +2,17 @@ import Link from 'next/link';
 import { getPanel } from '@/lib/panel';
 import { TuneButton } from '@/components/TuneButton';
 import { TUNE_PRICE, vehicleImages } from '@/lib/shop';
+import { getPerks } from '@/lib/vip';
+import { discounted } from '@/lib/vip-shared';
 import { VehicleCard } from '@/components/VehicleCard';
 
 export default async function Vehicles() {
-  const { active } = await getPanel();
+  const { active, tier } = await getPanel();
   if (!active) return null;
   const vs = active!.vehicles;
   const images = await vehicleImages();
+  const free = (await getPerks(active.identifier)).tunes > 0;
+  const tunePrice = free ? 0 : discounted(TUNE_PRICE, tier?.discount ?? 0);
   const garage = vs.filter((v) => v.state === 'garage').length;
   const out = vs.filter((v) => v.state !== 'garage').length;
   return (
@@ -24,7 +28,7 @@ export default async function Vehicles() {
         <div className="vgrid wide">{vs.map((v) => (
           <div key={v.plate}>
             <VehicleCard v={v} image={images.get(v.hash)} />
-            <TuneButton plate={v.plate} price={TUNE_PRICE} stored={v.state === 'garage'} />
+            <TuneButton plate={v.plate} price={tunePrice} stored={v.state === 'garage'} />
           </div>
         ))}</div>
       )}

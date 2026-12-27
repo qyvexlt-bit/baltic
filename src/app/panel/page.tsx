@@ -1,3 +1,4 @@
+import { untilText } from '@/lib/vip-shared';
 import Link from 'next/link';
 import { query } from '@/lib/db';
 import { getPanel } from '@/lib/panel';
@@ -64,7 +65,7 @@ export default async function Overview() {
         </div>
         <div className="acct-credits"><small>Kreditai</small><b>{p.credits.toLocaleString('lt-LT')} kr.</b></div>
         <p className="muted small">
-          {p.vip ? <>VIP: <b>{p.vip.tier}</b> iki {new Date(p.vip.expires * 1000).toLocaleDateString('lt-LT')}</> : <>VIP neturi. <Link href="/panel/vip">Peržiūrėti planus</Link></>}
+          {p.vip ? <>VIP: <b>{p.tier?.name ?? p.vip.tier}</b> {untilText(p.vip.expires)}{p.tier && <> • <Link href="/panel/vip/club">VIP klubas</Link></>}</> : <>VIP neturi. <Link href="/panel/vip">Peržiūrėti planus</Link></>}
         </p>
         <Link href="/panel/topup" className="btn btn-primary btn-block">Papildyti kreditus</Link>
       </div>

@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { requirePanelAdmin } from '@/lib/panel';
 import { searchCharacters } from '@/lib/players';
 import { fmtDate } from '@/lib/format';
+import { AdminSearch } from '@/components/AdminSearch';
+import { Avatar, PageHead } from '@/components/admin/Parts';
 
 export default async function Players({ searchParams }: { searchParams: { q?: string } }) {
   await requirePanelAdmin();
@@ -9,15 +11,21 @@ export default async function Players({ searchParams }: { searchParams: { q?: st
   const rows = await searchCharacters(q);
   return (
     <>
-      <h1 className="ph">Žaidėjai</h1>
-      <form className="toolbar"><input className="input" name="q" defaultValue={q} placeholder="Vardas, telefonas, Discord, identifikatorius…" /><button className="btn btn-ghost">Ieškoti</button></form>
-      <div className="card pad2"><div className="tbl-wrap"><table className="tbl">
-        <thead><tr><th>Personažas</th><th>Darbas</th><th>Discord</th><th>Paskutinį kartą</th></tr></thead>
-        <tbody>{rows.map((r: any) => {
-          const lic = String(r.identifier).split(':').pop();
-          return (<tr key={r.identifier}><td><Link className="lnk" href={`/panel/admin/players/${lic}`}>{r.firstname} {r.lastname}</Link></td>
-            <td>{r.job}</td><td>{r.discord_name || <span className="muted">nesusietas</span>}</td><td>{fmtDate(r.last_seen)}</td></tr>);
-        })}</tbody></table></div></div>
+      <PageHead title="Žaidėjai" sub={q ? `Rasta: ${rows.length}` : 'Paspausk kortelę ir tvarkyk žaidėją.'} />
+      <AdminSearch path="/panel/admin/players" q={q} placeholder="Vardas, telefonas, Discord, identifikatorius…" />
+      {rows.length === 0 && <div className="card empty"><h3>Nieko nerasta</h3></div>}
+      <div className="people">
+        {rows.map((r: any) => (
+          <Link key={r.identifier} href={`/panel/admin/players/${String(r.identifier).split(':').pop()}`} className="card person">
+            <Avatar name={`${r.firstname} ${r.lastname}`} />
+            <div className="qmain">
+              <b>{r.firstname} {r.lastname}</b>
+              <small>{r.job} • {r.discord_name || 'Discord nesusietas'}</small>
+              <small>Matytas {fmtDate(r.last_seen)}</small>
+            </div>
+          </Link>
+        ))}
+      </div>
     </>
   );
 }

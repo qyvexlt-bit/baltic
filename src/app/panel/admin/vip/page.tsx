@@ -1,13 +1,61 @@
+import { cfg } from '@/lib/config';
+import { query } from '@/lib/db';
+import { fmtDate } from '@/lib/format';
 import { requirePanelAdmin } from '@/lib/panel';
 import { ENTITIES } from '@/lib/entities';
+import { activeVips, listGiveaways, listTiers } from '@/lib/vip';
+import { untilText } from '@/lib/vip-shared';
 import { EntityAdmin } from '@/components/EntityAdmin';
+import { ActionButton } from '@/components/admin/Actions';
+import { PanelTabs } from '@/components/admin/PanelTabs';
+import { Avatar, PageHead } from '@/components/admin/Parts';
+import { GiveVip, GiveawayForm, TierForm } from '@/components/vip/AdminForms';
+import { deleteGiveawayAction, drawGiveawayAction, removeVipAction } from '../actions';
 
 export default async function Page() {
   await requirePanelAdmin();
+  const [tiers, vips, giveaways, people] = await Promise.all([
+    listTiers(), activeVips(), listGiveaways(),
+    query<any>(`SELECT identifier, firstname, lastname FROM \`${cfg.t.users}\` ORDER BY last_seen DESC LIMIT 1000`).catch(() => []),
+  ]);
+  const tierName = new Map(tiers.map((t) => [t.tier, t]));
   return (
     <>
-      <h1 className="ph">VIP planai</h1>
-      <EntityAdmin entity={ENTITIES.vip} />
+      <PageHead title="VIP" sub={`Aktyvių VIP: ${vips.length}`} />
+      <PanelTabs initial="give" tabs={[
+        { id: 'give', label: 'Duoti ir nuimti', content: (<>
+          <GiveVip people={people.map((u: any) => ({ identifier: u.identifier, name: `${u.firstname} ${u.lastname}` }))} />
+          <div className="queue">
+            {vips.length === 0 && <div className="card pad2 muted">Aktyvių VIP nėra.</div>}
+            {vips.map((v) => (
+              <div className="card qrow" key={v.identifier}>
+                <Avatar name={v.name} />
+                <div className="qmain"><b>{v.name}</b><small>Galioja {untilText(v.expires)}</small></div>
+                <span className="badge" style={{ color: tierName.get(v.tier)?.color }}>{tierName.get(v.tier)?.name ?? v.tier}</span>
+                <div className="acts"><ActionButton action={removeVipAction.bind(null, v.identifier)} confirm={`Nuimti VIP nuo ${v.name}?`} className="btn btn-danger btn-sm">Nuimti</ActionButton></div>
+              </div>
+            ))}
+          </div>
+        </>) },
+        { id: 'plans', label: 'Planai ir kainos', content: <EntityAdmin entity={ENTITIES.vip} /> },
+        { id: 'tiers', label: 'Lygiai', content: <div className="adm-grid">{tiers.map((t) => <TierForm key={t.tier + t.name + t.color + t.discount + t.spins + t.role_id} t={t} />)}</div> },
+        { id: 'wheel', label: 'Ratas', content: <EntityAdmin entity={ENTITIES.wheel} /> },
+        { id: 'give-away', label: 'Giveaway', content: (<>
+          <GiveawayForm />
+          <div className="queue">
+            {giveaways.map((g: any) => (
+              <div className="card qrow" key={g.id}>
+                <div className="qmain"><b>{g.title}</b><small>{g.prize}</small>
+                  <small>{g.winner_name ? `Laimėjo: ${g.winner_name} (${g.winner_discord})` : `Iki ${fmtDate(g.ends_at)}`} • dalyvių: {Number(g.entries)}</small></div>
+                <div className="acts">
+                  {!g.drawn_at && <ActionButton action={drawGiveawayAction.bind(null, Number(g.id))} confirm={Number(g.ended) ? 'Išrinkti nugalėtoją?' : 'Giveaway dar nesibaigė. Išrinkti nugalėtoją dabar?'}>Traukti</ActionButton>}
+                  <ActionButton action={deleteGiveawayAction.bind(null, Number(g.id))} confirm={`Ištrinti „${g.title}“?`} className="btn btn-danger btn-sm">Ištrinti</ActionButton>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>) },
+      ]} />
     </>
   );
 }

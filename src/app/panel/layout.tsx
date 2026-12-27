@@ -44,28 +44,37 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     ] },
     { title: 'Pirkti', items: [
       { href: '/panel/shop', label: 'Parduotuvė', emoji: 'ticket' },
-      { href: '/panel/vip', label: 'VIP planai', emoji: 'vip' },
+      { href: '/panel/vip', label: 'VIP planai', emoji: 'vip', exact: true },
       { href: '/panel/topup', label: 'Papildymas', emoji: 'credits' },
       { href: '/panel/orders', label: 'Pirkimai', emoji: 'claim' },
     ] },
   ];
+  if (p.tier) sections.splice(1, 0, { title: 'VIP', items: [{ href: '/panel/vip/club', label: `${p.tier.name} klubas`, emoji: 'vip' }] });
   if (isAdmin) {
-    const items = [
-      { href: '/panel/admin', label: 'Apžvalga', emoji: 'staff', exact: true },
-      { href: '/panel/admin/products', label: 'Prekės', emoji: 'ticket' },
-      { href: '/panel/admin/vip', label: 'VIP planai', emoji: 'vip' },
-      { href: '/panel/admin/packages', label: 'Kreditų paketai', emoji: 'credits' },
-      { href: '/panel/admin/payments', label: 'Apmokėjimai', emoji: 'success', badge: pendingPay },
-      { href: '/panel/admin/orders', label: 'Užsakymai', emoji: 'claim', badge: pendingItems },
-      { href: '/panel/admin/players', label: 'Žaidėjai', emoji: 'team' },
-      { href: '/panel/admin/monitoring', label: 'Monitoringas', emoji: 'rank' },
-      { href: '/panel/admin/bans', label: 'Banai', emoji: 'lock' },
+    const system = [
       { href: '/panel/admin/users', label: 'Vartotojai', emoji: 'addstaff' },
-      { href: '/panel/admin/anketos', label: 'Anketos', emoji: 'claim' },
       { href: '/panel/admin/news', label: 'Naujienos', emoji: 'report' },
     ];
-    if (cfg.explorer) items.push({ href: '/panel/admin/database', label: 'Duomenų bazė', emoji: 'lock' });
-    sections.push({ title: 'Administravimas', items });
+    if (cfg.explorer) system.push({ href: '/panel/admin/database', label: 'Duomenų bazė', emoji: 'lock' });
+    sections.push(
+      { title: 'Admin • Darbai', items: [
+        { href: '/panel/admin', label: 'Apžvalga', emoji: 'staff', exact: true },
+        { href: '/panel/admin/payments', label: 'Apmokėjimai', emoji: 'success', badge: pendingPay },
+        { href: '/panel/admin/orders', label: 'Užsakymai', emoji: 'claim', badge: pendingItems },
+        { href: '/panel/admin/anketos', label: 'Anketos', emoji: 'report' },
+      ] },
+      { title: 'Admin • Parduotuvė', items: [
+        { href: '/panel/admin/products', label: 'Prekės', emoji: 'ticket' },
+        { href: '/panel/admin/vip', label: 'VIP planai', emoji: 'vip' },
+        { href: '/panel/admin/packages', label: 'Kreditų paketai', emoji: 'credits' },
+      ] },
+      { title: 'Admin • Serveris', items: [
+        { href: '/panel/admin/players', label: 'Žaidėjai', emoji: 'team' },
+        { href: '/panel/admin/monitoring', label: 'Monitoringas', emoji: 'rank' },
+        { href: '/panel/admin/bans', label: 'Banai', emoji: 'lock' },
+      ] },
+      { title: 'Admin • Sistema', items: system },
+    );
   }
 
   const a = p.active;

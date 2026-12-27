@@ -5,6 +5,7 @@ import { cfg } from './config';
 import { pool, query, ensureSchema } from './db';
 import { joaat } from './vehicles';
 import { CREDITS_PER_EUR, creditsError, creditsToEur } from './credits';
+import { LIFETIME, RANK, discounted, isLifetime } from './vip-shared';
 
 const T = cfg.t;
 
@@ -47,17 +48,30 @@ export async function spendCredits(conn: PoolConnection, identifier: string, amo
   return (res as any).affectedRows === 1;
 }
 
-async function giveVip(conn: PoolConnection, identifier: string, tier: string, days: number) {
+/** days = 0 – visam laikui. */
+export async function giveVip(conn: PoolConnection, identifier: string, tier: string, days: number) {
   const now = Math.floor(Date.now() / 1000);
   const [rows] = await conn.query(`SELECT tier, expires FROM \`${T.vip}\` WHERE identifier = ? LIMIT 1`, [identifier]);
   const cur = (rows as { tier: string; expires: string }[])[0];
-  if (!cur) {
-    await conn.query(`INSERT INTO \`${T.vip}\` (identifier, tier, expires, last_daily) VALUES (?, ?, ?, 0)`, [identifier, tier, now + days * 86400]);
-    return;
-  }
-  const curExp = Number(cur.expires) || 0;
-  const base = cur.tier === tier && curExp > now ? curExp : now; // tas pats tier: pratęsiam
-  await conn.query(`UPDATE \`${T.vip}\` SET tier = ?, expires = ? WHERE identifier = ?`, [tier, base + days * 86400, identifier]);
+  const curExp = Number(cur?.expires) || 0;
+  const base = cur?.tier === tier && curExp > now ? curExp : now; // tas pats lygis: pratęsiam
+  const expires = days === 0 ? LIFETIME : Math.min(base + days * 86400, LIFETIME);
+  if (!cur) await conn.query(`INSERT INTO \`${T.vip}\` (identifier, tier, expires, last_daily) VALUES (?, ?, ?, 0)`, [identifier, tier, expires]);
+  else await conn.query(`UPDATE \`${T.vip}\` SET tier = ?, expires = ? WHERE identifier = ?`, [tier, expires, identifier]);
+}
+
+export async function grantPerks(conn: PoolConnection, identifier: string, plates: number, tunes: number) {
+  await conn.query(
+    `INSERT INTO balticrp_vip_perks (identifier, plates, tunes) VALUES (?, ?, ?)
+     ON DUPLICATE KEY UPDATE plates = plates + VALUES(plates), tunes = tunes + VALUES(tunes)`, [identifier, plates, tunes]);
+}
+
+/** Dabartinė VIP nuolaida procentais (parduotuvei ir tune). */
+export async function vipDiscount(identifier: string): Promise<number> {
+  const vip = await getVip(identifier);
+  if (!vip) return 0;
+  const r = await query<{ discount: number }>(`SELECT discount FROM balticrp_vip_tiers WHERE tier = ?`, [vip.tier]);
+  return Math.min(Math.max(Number(r[0]?.discount) || 0, 0), 90);
 }
 
 /* ---------------- numeriai ---------------- */
@@ -123,8 +137,8 @@ export async function vehicleImages(): Promise<Map<number, string>> {
 }
 
 export async function listVipPlans() {
-  const rows = await query<any>(`SELECT id, name, tier, price, days, perks, popular, accent FROM balticrp_vip_plans WHERE enabled = 1 ORDER BY sort, id`);
-  return rows.map((r: any) => ({ ...r, price: Number(r.price), days: Number(r.days), popular: !!Number(r.popular) }));
+  const rows = await query<any>(`SELECT id, name, tier, price, days, perks, popular, accent, plates, tunes FROM balticrp_vip_plans WHERE enabled = 1 ORDER BY sort, id`);
+  return rows.map((r: any) => ({ ...r, price: Number(r.price), days: Number(r.days), popular: !!Number(r.popular), plates: Number(r.plates), tunes: Number(r.tunes) }));
 }
 
 export async function listPackages() {
@@ -143,10 +157,17 @@ export async function checkout(discordId: string, identifier: string, charName: 
   const byId = new Map(prods.map((p) => [p.id, p]));
   if (items.some((i) => !byId.has(i.id))) return { ok: false, message: 'Kai kurių prekių nebeparduodama. Atnaujink krepšelį.' };
   const plan = vipId
-    ? (await query<any>(`SELECT id, name, tier, price, days FROM balticrp_vip_plans WHERE id = ? AND enabled = 1`, [vipId]))[0]
+    ? (await query<any>(`SELECT id, name, tier, price, days, plates, tunes FROM balticrp_vip_plans WHERE id = ? AND enabled = 1`, [vipId]))[0]
     : null;
   if (vipId && !plan) return { ok: false, message: 'VIP planas nebeparduodamas. Išimk jį iš krepšelio.' };
-  const total = items.reduce((n, i) => n + byId.get(i.id)!.price * i.qty, 0) + Number(plan?.price ?? 0);
+  // „visam laikui“ negalima netyčia prarasti ar nusipirkti antrą kartą
+  const current = await getVip(identifier);
+  if (plan && current && isLifetime(current.expires) && !((RANK[plan.tier] ?? 0) > (RANK[current.tier] ?? 0) && Number(plan.days) === 0)) {
+    return { ok: false, message: 'Tavo VIP galioja visam laikui. Galima tik pereiti į aukštesnį lygį visam laikui.' };
+  }
+  const off = await vipDiscount(identifier);
+  const unit = (id: number) => discounted(byId.get(id)!.price, off);
+  const total = items.reduce((n, i) => n + unit(i.id) * i.qty, 0) + Number(plan?.price ?? 0);
 
   const conn = await pool().getConnection();
   try {
@@ -173,18 +194,19 @@ export async function checkout(discordId: string, identifier: string, charName: 
       }
       await conn.query(
         `INSERT INTO balticrp_order_items (order_id, product_id, name, kind, qty, price, status, info) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [orderId, p.id, p.name, p.type, it.qty, p.price, status, plates.length ? `Numeriai: ${plates.join(', ')}` : null]);
+        [orderId, p.id, p.name, p.type, it.qty, unit(p.id), status, plates.length ? `Numeriai: ${plates.join(', ')}` : null]);
       await conn.query(`UPDATE balticrp_shop_products SET sold = sold + ? WHERE id = ?`, [it.qty, p.id]);
     }
     if (plan) {
       await giveVip(conn, identifier, plan.tier, Number(plan.days));
+      if (Number(plan.plates) || Number(plan.tunes)) await grantPerks(conn, identifier, Number(plan.plates), Number(plan.tunes));
       await conn.query(
         `INSERT INTO balticrp_order_items (order_id, product_id, name, kind, qty, price, status, info) VALUES (?, NULL, ?, 'vip', 1, ?, 'delivered', ?)`,
-        [orderId, `VIP ${plan.name}`, plan.price, `+${plan.days} d.`]);
+        [orderId, `VIP ${plan.name}`, plan.price, Number(plan.days) ? `+${plan.days} d.` : 'Visam laikui']);
     }
     await conn.commit();
     const done = [`Nuskaičiuota ${total} kr.`];
-    if (plan) done.push(`VIP „${plan.name}“ aktyvuotas ${plan.days} d.`);
+    if (plan) done.push(`VIP „${plan.name}“ aktyvuotas ${Number(plan.days) ? `${plan.days} d.` : 'visam laikui'}. Ratas laukia VIP klube.`);
     if (items.length) done.push('Automobiliai jau garaže, kitas prekes išduos administracija.');
     return { ok: true, message: done.join(' ') };
   } catch (e) {
@@ -271,6 +293,7 @@ const TUNE = { modEngine: 3, modBrakes: 2, modTransmission: 2, modSuspension: 3,
 
 export async function fullTune(discordId: string, identifier: string, charName: string, plateNo: string): Promise<Result> {
   await ensureSchema();
+  const off = await vipDiscount(identifier);
   const conn = await pool().getConnection();
   const fail = async (message: string): Promise<Result> => { await conn.rollback(); return { ok: false, message }; };
   try {
@@ -281,12 +304,15 @@ export async function fullTune(discordId: string, identifier: string, charName: 
     if (car.pound || Number(car.stored) !== 1) return await fail('Pirma pastatyk mašiną į garažą.');
     const props = JSON.parse(car.vehicle);
     if (Object.entries(TUNE).every(([k, v]) => props[k] === v)) return await fail('Ši mašina jau turi full tune.');
-    if (!(await spendCredits(conn, identifier, TUNE_PRICE))) return await fail('Nepakanka kreditų.');
+    // pirma panaudojama nemokama teisė, tada mokama kreditais su VIP nuolaida
+    const [free] = await conn.query(`UPDATE balticrp_vip_perks SET tunes = tunes - 1 WHERE identifier = ? AND tunes > 0`, [identifier]);
+    const price = (free as any).affectedRows === 1 ? 0 : discounted(TUNE_PRICE, off);
+    if (price > 0 && !(await spendCredits(conn, identifier, price))) return await fail('Nepakanka kreditų.');
     await conn.query(`UPDATE \`${T.ownedVehicles}\` SET vehicle = ? WHERE plate = ? AND owner = ?`, [JSON.stringify({ ...props, ...TUNE }), plateNo, identifier]);
-    const [ord] = await conn.query(`INSERT INTO balticrp_orders (discord_id, identifier, char_name, total) VALUES (?, ?, ?, ?)`, [discordId, identifier, charName, TUNE_PRICE]);
+    const [ord] = await conn.query(`INSERT INTO balticrp_orders (discord_id, identifier, char_name, total) VALUES (?, ?, ?, ?)`, [discordId, identifier, charName, price]);
     await conn.query(
       `INSERT INTO balticrp_order_items (order_id, product_id, name, kind, qty, price, status, info) VALUES (?, NULL, 'Full tune', 'tune', 1, ?, 'delivered', ?)`,
-      [(ord as any).insertId, TUNE_PRICE, `Numeriai: ${plateNo}`]);
+      [(ord as any).insertId, price, `Numeriai: ${plateNo}`]);
     await conn.commit();
     return { ok: true, message: 'Full tune uždėtas!' };
   } catch (e) {

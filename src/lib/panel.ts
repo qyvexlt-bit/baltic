@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { requireAdmin, requireUser } from './session';
 import { licensesOfDiscord, loadCharacters } from './players';
 import { getCredits, getVip } from './shop';
+import { listTiers } from './vip';
 
 export const CHAR_COOKIE = 'brp_char';
 
@@ -21,7 +22,8 @@ export const getPanel = cache(async () => {
   const want = cookies().get(CHAR_COOKIE)?.value;
   const active = characters.find((c) => c.identifier === want) ?? characters[0] ?? null;
   const [credits, vip] = active ? await Promise.all([getCredits(active.identifier), getVip(active.identifier)]) : [0, null];
-  return { user, licenses, characters, active, credits, vip };
+  const tier = vip ? (await listTiers()).find((t) => t.tier === vip.tier) ?? null : null;
+  return { user, licenses, characters, active, credits, vip, tier };
 });
 
 /** Adminui FiveM paskyra nebūtina. */
