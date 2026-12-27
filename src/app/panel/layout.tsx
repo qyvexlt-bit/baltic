@@ -1,10 +1,10 @@
-import { cfg } from '@/lib/config';
+import { cfg, STAFF_NAME } from '@/lib/config';
 import { query } from '@/lib/db';
 import { getPanel } from '@/lib/panel';
 import { getOnline } from '@/lib/online';
 import { avatarUrl } from '@/lib/discord';
 import { PanelFrame } from '@/components/PanelFrame';
-import { SideNav, type NavSection } from '@/components/SideNav';
+import { SideNav, type NavSection, type Zone } from '@/components/SideNav';
 import { NoDataGate } from '@/components/NoDataGate';
 import { Crumb } from '@/components/Crumb';
 import { CreditArt } from '@/components/Art';
@@ -26,11 +26,10 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const isAdmin = p.user.role === 'admin';
   let pendingPay = 0, pendingItems = 0;
   if (isAdmin) {
-    const r = await Promise.all([
-      query<{ c: string }>(`SELECT COUNT(*) c FROM balticrp_payment_codes WHERE status = 'pending'`),
-      query<{ c: string }>(`SELECT COUNT(*) c FROM balticrp_order_items WHERE status = 'pending'`),
-    ]);
-    pendingPay = Number(r[0][0].c); pendingItems = Number(r[1][0].c);
+    const [r] = await query<{ pay: string; items: string }>(
+      `SELECT (SELECT COUNT(*) FROM balticrp_payment_codes WHERE status = 'pending') pay,
+              (SELECT COUNT(*) FROM balticrp_order_items WHERE status = 'pending') items`);
+    pendingPay = Number(r.pay); pendingItems = Number(r.items);
   }
 
   const sections: NavSection[] = [
@@ -44,19 +43,25 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     ] },
     { title: 'Pirkti', items: [
       { href: '/panel/shop', label: 'Parduotuvė', emoji: 'ticket' },
-      { href: '/panel/vip', label: 'VIP planai', emoji: 'vip', exact: true },
       { href: '/panel/topup', label: 'Papildymas', emoji: 'credits' },
       { href: '/panel/orders', label: 'Pirkimai', emoji: 'claim' },
     ] },
   ];
-  if (p.tier) sections.splice(1, 0, { title: 'VIP', items: [{ href: '/panel/vip/club', label: `${p.tier.name} klubas`, emoji: 'vip' }] });
+  const vipSections: NavSection[] = [{ title: 'VIP', items: [
+    ...(p.tier ? [{ href: '/panel/vip/club', label: `${p.tier.name} klubas`, emoji: 'leader' }] : []),
+    { href: '/panel/vip', label: 'VIP planai', emoji: 'vip', exact: true },
+  ] }];
+  const zones: Zone[] = [
+    { key: 'civ', label: 'Civilis', href: '/panel', emoji: 'team', sections },
+    { key: 'vip', label: 'VIP', href: p.tier ? '/panel/vip/club' : '/panel/vip', emoji: 'vip', sections: vipSections },
+  ];
   if (isAdmin) {
     const system = [
       { href: '/panel/admin/users', label: 'Vartotojai', emoji: 'addstaff' },
       { href: '/panel/admin/news', label: 'Naujienos', emoji: 'report' },
     ];
     if (cfg.explorer) system.push({ href: '/panel/admin/database', label: 'Duomenų bazė', emoji: 'lock' });
-    sections.push(
+    zones.push({ key: 'admin', label: 'Admin', href: '/panel/admin', emoji: 'staff', sections: [
       { title: 'Admin • Darbai', items: [
         { href: '/panel/admin', label: 'Apžvalga', emoji: 'staff', exact: true },
         { href: '/panel/admin/payments', label: 'Apmokėjimai', emoji: 'success', badge: pendingPay },
@@ -74,7 +79,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         { href: '/panel/admin/bans', label: 'Banai', emoji: 'lock' },
       ] },
       { title: 'Admin • Sistema', items: system },
-    );
+    ] });
   }
 
   const a = p.active;
@@ -113,11 +118,11 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           <div className="pf-nochar">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="avatar" src={avatarUrl(p.user.discordId, p.user.avatar, 64)} alt="" width={36} height={36} />
-            <span className="pf-txt"><b>{p.user.globalName || p.user.username}</b><small>{isAdmin ? 'Admin' : 'Žaidėjas'}</small></span>
+            <span className="pf-txt"><b>{p.user.globalName || p.user.username}</b><small>{STAFF_NAME[p.user.staff]}</small></span>
           </div>
         </div>
       )}
-      <SideNav sections={sections} />
+      <SideNav zones={zones} />
     </>
   );
 

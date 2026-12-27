@@ -4,6 +4,7 @@ import { fmtEur } from '@/lib/credits';
 import { cfg } from '@/lib/config';
 import { approvePayment, cancelPayment, deliverItem } from '@/app/panel/admin/actions';
 import { ActionButton } from './Actions';
+import { Icon } from '@/components/Icon';
 
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
 
@@ -56,23 +57,31 @@ export function PayRow({ r }: { r: any }) {
   );
 }
 
+const KIND: Record<string, [string, string]> = {
+  vehicle: ['Automobilis', 'import'], vip: ['VIP', 'vip'], tune: ['Full tune', 'quick'], plate: ['Numeriai', 'rename'], manual: ['Rankinė prekė', 'ticket'],
+};
+
 /** Užsakyta prekė: laukiančią galima pažymėti išduota. */
 export function OrderRow({ r }: { r: any }) {
   const waiting = r.status === 'pending';
+  const [kind, icon] = KIND[r.kind] ?? KIND.manual;
+  const name = r.char_name || r.discord_id;
   return (
-    <div className={`card qrow ${waiting ? 'hot' : ''}`}>
-      <Avatar name={r.char_name || r.discord_id} />
-      <div className="qmain">
-        <b>{r.name}{r.qty > 1 ? ` ×${r.qty}` : ''} <code>#{r.order_id}</code></b>
-        <small>{r.char_name} • {r.discord_id} • {fmtDate(r.created_at)}</small>
-        {r.info && <small>{r.info}</small>}
+    <article className={`card order ${waiting ? 'wait' : 'done'}`}>
+      <header>
+        <span className="order-ico"><Icon name={icon} size={22} /></span>
+        <div><b>{r.name}{r.qty > 1 ? ` ×${r.qty}` : ''}</b><small>{kind} • #{r.order_id}</small></div>
+        <span className={`badge ${waiting ? 'warn' : 'ok'}`}>{waiting ? 'Laukia' : 'Įvykdyta'}</span>
+      </header>
+      <div className="order-who">
+        <Avatar name={name} />
+        <div><b>{name}</b><small>{r.discord_id}</small></div>
       </div>
-      <b className="qsum">{(Number(r.price) * Number(r.qty)).toLocaleString('lt-LT')} kr.</b>
-      <div className="acts">
-        {waiting
-          ? <ActionButton action={deliverItem.bind(null, Number(r.id))} confirm={`Ar „${r.name}“ jau išduota žaidėjui ${r.char_name}?`}>Išduota</ActionButton>
-          : <span className="badge ok">Įvykdyta</span>}
-      </div>
-    </div>
+      {r.info && <p className="order-info">{r.info}</p>}
+      <footer>
+        <div><b>{(Number(r.price) * Number(r.qty)).toLocaleString('lt-LT')} kr.</b><small>{fmtDate(r.created_at)}</small></div>
+        {waiting && <ActionButton action={deliverItem.bind(null, Number(r.id))} confirm={`Ar „${r.name}“ jau išduota žaidėjui ${r.char_name}?`}>Išduota</ActionButton>}
+      </footer>
+    </article>
   );
 }

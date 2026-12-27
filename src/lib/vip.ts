@@ -1,4 +1,5 @@
 import { randomInt } from 'crypto';
+import { cache } from 'react';
 import type { PoolConnection } from 'mysql2/promise';
 import { cfg } from './config';
 import { pool, query, ensureSchema } from './db';
@@ -8,11 +9,11 @@ import { RANK } from './vip-shared';
 export interface Tier { tier: string; name: string; color: string; discount: number; spins: number; role_id: string | null }
 export interface Prize { id: number; label: string; kind: 'nothing' | 'credits' | 'tune' | 'plate' | 'manual'; amount: number; weight: number; tier: 'all' | 'legendary' }
 
-export async function listTiers(): Promise<Tier[]> {
+export const listTiers = cache(async (): Promise<Tier[]> => {
   const r = await query<any>(`SELECT tier, name, color, discount, spins, role_id FROM balticrp_vip_tiers`);
   return r.map((t: any) => ({ ...t, discount: Number(t.discount), spins: Number(t.spins) }))
     .sort((a: Tier, b: Tier) => (RANK[a.tier] ?? 9) - (RANK[b.tier] ?? 9));
-}
+});
 
 export async function getPerks(identifier: string): Promise<{ plates: number; tunes: number }> {
   const r = await query<any>(`SELECT plates, tunes FROM balticrp_vip_perks WHERE identifier = ?`, [identifier]);
@@ -139,11 +140,12 @@ export async function drawGiveaway(id: number): Promise<Result> {
   const [g] = await query<any>(`SELECT min_tier FROM balticrp_vip_giveaways WHERE id = ? AND drawn_at IS NULL`, [id]);
   if (!g) return { ok: false, message: 'Nugalėtojas jau išrinktas.' };
   const entries = await query<any>(`SELECT discord_id, identifier, name FROM balticrp_vip_entries WHERE giveaway_id = ?`, [id]);
-  const ok: any[] = [];
-  for (const e of entries) {
-    const v = await getVip(e.identifier); // dalyvauja tik tie, kurių VIP dar galioja
-    if (v && (RANK[v.tier] ?? 0) >= (RANK[g.min_tier] ?? 1)) ok.push(e);
-  }
+  // dalyvauja tik tie, kurių VIP dar galioja (viena užklausa visiems)
+  const vips = entries.length
+    ? await query<any>(`SELECT identifier, tier FROM \`${cfg.t.vip}\` WHERE expires > UNIX_TIMESTAMP() AND identifier IN (?)`, [entries.map((e: any) => e.identifier)])
+    : [];
+  const tiers = new Map(vips.map((v: any) => [v.identifier, RANK[v.tier] ?? 0]));
+  const ok = entries.filter((e: any) => (tiers.get(e.identifier) ?? 0) >= (RANK[g.min_tier] ?? 1));
   if (!ok.length) return { ok: false, message: 'Nėra tinkamų dalyvių.' };
   const w = ok[randomInt(ok.length)];
   await query(`UPDATE balticrp_vip_giveaways SET winner_name = ?, winner_discord = ?, drawn_at = NOW() WHERE id = ? AND drawn_at IS NULL`, [w.name, w.discord_id, id]);
@@ -170,4 +172,18 @@ export async function activeVips() {
   const users = await query<any>(`SELECT identifier, firstname, lastname FROM \`${cfg.t.users}\` WHERE identifier IN (?)`, [rows.map((r: any) => r.identifier)]).catch(() => []);
   const names = new Map(users.map((u: any) => [u.identifier, `${u.firstname} ${u.lastname}`]));
   return rows.map((r: any) => ({ identifier: r.identifier as string, tier: r.tier as string, expires: Number(r.expires), name: (names.get(r.identifier) as string) || r.identifier }));
+}
+
+/** Paskutiniai visų VIP laimėjimai. */
+export async function recentWins() {
+  const rows = await query<any>(`SELECT id, identifier, prize_label FROM balticrp_wheel_spins WHERE prize_label <> 'Nieko' ORDER BY id DESC LIMIT 8`);
+  if (!rows.length) return [];
+  const users = await query<any>(`SELECT identifier, firstname FROM \`${cfg.t.users}\` WHERE identifier IN (?)`, [rows.map((r: any) => r.identifier)]).catch(() => []);
+  const names = new Map(users.map((u: any) => [u.identifier, u.firstname as string]));
+  return rows.map((r: any) => ({ id: Number(r.id), name: names.get(r.identifier) || 'VIP narys', prize: r.prize_label as string }));
+}
+
+/** Tik dev: grąžina šiandienos sukimus testavimui. */
+export async function resetSpins(identifier: string) {
+  await query(`DELETE FROM balticrp_wheel_spins WHERE identifier = ? AND day = ?`, [identifier, today()]);
 }

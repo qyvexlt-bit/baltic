@@ -30,7 +30,7 @@ export default async function AdminHome() {
         WHERE status='paid' AND paid_at >= CURDATE() - INTERVAL ${DAYS - 1} DAY GROUP BY d`),
     query<any>(`SELECT * FROM balticrp_payment_codes WHERE status='pending' ORDER BY reported_at IS NULL, reported_at, created_at LIMIT 5`),
     query<any>(
-      `SELECT i.id, i.order_id, i.name, i.qty, i.price, i.status, i.info, o.char_name, o.discord_id, o.created_at
+      `SELECT i.id, i.order_id, i.kind, i.name, i.qty, i.price, i.status, i.info, o.char_name, o.discord_id, o.created_at
          FROM balticrp_order_items i JOIN balticrp_orders o ON o.id = i.order_id WHERE i.status='pending' ORDER BY i.id LIMIT 5`),
     query<any>(`SELECT name, sold FROM balticrp_shop_products WHERE sold > 0 ORDER BY sold DESC LIMIT 5`),
   ]);

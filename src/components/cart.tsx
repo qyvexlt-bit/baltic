@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { doCheckout } from '@/app/panel/actions';
 import { CarImg } from '@/components/CarImg';
+import { burst, cartBar, goToPayment, payOverlay } from '@/lib/fx';
 
 const KEY = 'brp_cart';
 type CartMap = Record<string, number>;
@@ -84,6 +85,7 @@ export function AddToCart({ id, label = 'Į krepšelį', className = '' }: {
 }) {
   const [done, setDone] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout>>();
+  const router = useRouter();
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <button
@@ -99,7 +101,9 @@ export function AddToCart({ id, label = 'Į krepšelį', className = '' }: {
           c[key] = 1;
         } else c[key] = Math.min((c[key] || 0) + 1, 20);
         write(c);
+        burst(e.currentTarget);
         driveToBadge(e.currentTarget);
+        cartBar(() => router.push('/panel/cart'));
         setDone((d) => d + 1);
         clearTimeout(timer.current);
         timer.current = setTimeout(() => setDone(0), 1400);
@@ -229,9 +233,17 @@ export function CartView({ credits, vipTier, discount = 0 }: { credits: number; 
   };
   const buy = () =>
     start(async () => {
-      const r = await doCheckout(rows.filter((x) => !x.vip).map((x) => ({ id: x.id, qty: x.qty })), vip?.id);
-      setMsg({ ok: r.ok, text: r.message });
-      if (r.ok) { write({}); router.refresh(); }
+      const fx = payOverlay('Apmokama…', kr(total));
+      try {
+        const r = await doCheckout(rows.filter((x) => !x.vip).map((x) => ({ id: x.id, qty: x.qty })), vip?.id);
+        fx.done(r.ok, r.ok ? 'Apmokėta!' : r.message);
+        setMsg({ ok: r.ok, text: r.message });
+        if (r.ok) { write({}); router.refresh(); }
+      } catch {
+        const text = 'Ryšio klaida. Prieš bandydamas dar kartą patikrink „Pirkimai“.';
+        fx.done(false, text);
+        setMsg({ ok: false, text });
+      }
     });
 
   if (failed) return <div className="card empty"><h3>Nepavyko užkrauti krepšelio</h3><button type="button" className="btn btn-ghost" onClick={() => location.reload()}>Bandyti dar kartą</button></div>;
@@ -300,7 +312,7 @@ export function CartView({ credits, vipTier, discount = 0 }: { credits: number; 
         </dl>
         {replaces && <p className="bad-t small">Dabar turi VIP „{vipTier}“. Nupirkus kitą planą, likęs jo laikas dings.</p>}
         {short > 0 ? (
-          <Link className="btn btn-primary btn-block" href="/panel/topup">Papildyti kreditus</Link>
+          <button type="button" className="btn btn-primary btn-block" onClick={() => goToPayment(`Trūksta ${kr(short)}`, () => router.push('/panel/topup'), 'Einam papildyti…')}>Papildyti kreditus</button>
         ) : (
           <button type="button" className="btn btn-primary btn-block" disabled={pending} onClick={buy}>{pending ? 'Vykdoma…' : 'Pirkti'}</button>
         )}

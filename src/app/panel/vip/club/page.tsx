@@ -3,24 +3,26 @@ import { redirect } from 'next/navigation';
 import { getPanel } from '@/lib/panel';
 import { query } from '@/lib/db';
 import { fmtDate } from '@/lib/format';
-import { getPerks, listGiveaways, spinsUsed, wheelPrizes } from '@/lib/vip';
+import { getPerks, listGiveaways, recentWins, spinsUsed, wheelPrizes } from '@/lib/vip';
 import { RANK, untilText } from '@/lib/vip-shared';
 import { Icon } from '@/components/Icon';
 import { Wheel } from '@/components/vip/Wheel';
 import { JoinButton, VanityPlate } from '@/components/vip/ClubForms';
+import { doResetSpins } from '../../actions';
 
 export default async function Club() {
   const p = await getPanel();
   if (!p.active) return null;
   if (!p.vip || !p.tier) redirect('/panel/vip');
   const id = p.active.identifier;
-  const [prizes, used, perks, giveaways, joined, spins] = await Promise.all([
+  const [prizes, used, perks, giveaways, joined, spins, wins] = await Promise.all([
     wheelPrizes(p.tier.tier),
     spinsUsed(id),
     getPerks(id),
     listGiveaways(),
     query<any>(`SELECT giveaway_id FROM balticrp_vip_entries WHERE discord_id = ?`, [p.user.discordId]),
     query<any>(`SELECT prize_label, created_at FROM balticrp_wheel_spins WHERE identifier = ? ORDER BY id DESC LIMIT 6`, [id]),
+    recentWins(),
   ]);
   const mine = new Set(joined.map((r: any) => Number(r.giveaway_id)));
   const cars = p.active.vehicles.filter((v) => v.state === 'garage').map((v) => ({ plate: v.plate, label: v.customName || v.label }));
@@ -40,13 +42,20 @@ export default async function Club() {
       <div className="club-grid">
         <section className="card pad2">
           <h4>VIP ratas</h4>
-          <Wheel prizes={prizes} left={p.tier.spins - used} />
+          <Wheel prizes={prizes} left={p.tier.spins - used} total={p.tier.spins} />
+          {p.user.staff === 'dev' && <form action={doResetSpins} className="dev-reset"><button className="btn btn-ghost btn-sm">Atstatyti sukimus (tik dev)</button></form>}
           {spins.length > 0 && (
             <ul className="plain">{spins.map((s: any, i: number) => <li key={i}><span>{s.prize_label}</span><small className="muted">{fmtDate(s.created_at)}</small></li>)}</ul>
           )}
         </section>
 
         <div className="club-side">
+          {wins.length > 0 && (
+            <section className="card pad2">
+              <h4>Ką laimėjo kiti</h4>
+              <ul className="plain">{wins.map((w) => <li key={w.id}><span>{w.name}</span><b>{w.prize}</b></li>)}</ul>
+            </section>
+          )}
           <section className="card pad2">
             <h4>VIP giveaway</h4>
             {giveaways.length === 0 && <p className="muted small">Šiuo metu nėra. Užsuk vėliau.</p>}

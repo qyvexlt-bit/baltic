@@ -1,6 +1,6 @@
 import mysql, { Pool, RowDataPacket } from 'mysql2/promise';
 import { cfg } from './config';
-import { seedVip } from './vip-seed';
+import { seedVip, upgradeVip } from './vip-seed';
 
 const g = globalThis as unknown as { __brpPool?: Pool; __brpSchema?: Promise<void> };
 
@@ -56,6 +56,15 @@ export function ensureSchema(): Promise<void> {
   if (!g.__brpSchema) {
     g.__brpSchema = (async () => {
       const p = pool();
+      // Jei schema jau paruošta, šaltas startas kainuoja vieną užklausą vietoj ~30.
+      // Keisdamas lenteles padidink pirmą skaičių.
+      const version = ['3', cfg.t.webUsers, cfg.t.links, cfg.t.credits, cfg.t.vip].join(':').slice(0, 255);
+      try {
+        const [v] = await p.query(`SELECT v FROM balticrp_settings WHERE k = 'schema'`);
+        if ((v as { v: string }[])[0]?.v === version) return;
+      } catch (e: any) {
+        if (e?.code !== 'ER_NO_SUCH_TABLE') throw e;
+      }
       await p.query(
         `CREATE TABLE IF NOT EXISTS \`${cfg.t.webUsers}\` (
           discord_id  VARCHAR(32) NOT NULL,
@@ -188,6 +197,8 @@ export function ensureSchema(): Promise<void> {
       const have = new Set((cols as { n: string }[]).map((c) => c.n));
       if (!have.has('link_fails')) await p.query(`ALTER TABLE \`${cfg.t.webUsers}\` ADD COLUMN link_fails INT NOT NULL DEFAULT 0`);
       if (!have.has('link_fail_at')) await p.query(`ALTER TABLE \`${cfg.t.webUsers}\` ADD COLUMN link_fail_at DATETIME DEFAULT NULL`);
+      await upgradeVip(p);
+      await p.query(`INSERT INTO balticrp_settings (k, v) VALUES ('schema', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)`, [version]);
     })().catch((e) => {
       g.__brpSchema = undefined;
       throw e;

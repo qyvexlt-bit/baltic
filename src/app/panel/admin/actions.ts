@@ -1,6 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { cfg, OWNER_IDS } from '@/lib/config';
+import { cfg, staffOf, STAFF_RANK } from '@/lib/config';
 import { query, pool, ensureSchema } from '@/lib/db';
 import { requirePanelAdmin } from '@/lib/panel';
 import { ENTITIES, type Entity, type Field } from '@/lib/entities';
@@ -215,17 +215,16 @@ export async function setRole(formData: FormData) {
   const id = String(formData.get('discord_id') || '').trim();
   const role = formData.get('role') === 'admin' ? 'admin' : 'user';
   if (!/^\d{5,25}$/.test(id)) return;
-  if (role === 'user' && OWNER_IDS.includes(id)) return;
-  if (role === 'user' && id === me.user.discordId) {
-    const c = await query<{ c: string }>(`SELECT COUNT(*) c FROM \`${cfg.t.webUsers}\` WHERE role = 'admin'`);
-    if (Number(c[0].c) <= 1) return;
-  }
+  // admin teises tvarko tik savininkas ir dev; dev ir savininko pakeisti negalima
+  if (STAFF_RANK[me.user.staff] < STAFF_RANK.owner) return;
+  if (STAFF_RANK[staffOf(id, 'user')] > 0) return;
   await query(`UPDATE \`${cfg.t.webUsers}\` SET role = ? WHERE discord_id = ?`, [role, id]);
   revalidatePath('/panel', 'layout');
 }
 
 export async function addAdmin(formData: FormData) {
-  await requirePanelAdmin();
+  const me = await requirePanelAdmin();
+  if (STAFF_RANK[me.user.staff] < STAFF_RANK.owner) return;
   const id = String(formData.get('discord_id') || '').trim();
   if (!/^\d{5,25}$/.test(id)) return;
   await query(`INSERT INTO \`${cfg.t.webUsers}\` (discord_id, role) VALUES (?, 'admin') ON DUPLICATE KEY UPDATE role = 'admin'`, [id]);

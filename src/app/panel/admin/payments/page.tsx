@@ -5,6 +5,8 @@ import { AdminSearch } from '@/components/AdminSearch';
 import { AutoRefresh } from '@/components/AutoRefresh';
 import { PaymentTable } from '@/components/PaymentTable';
 import { PageHead, PayRow, Tabs } from '@/components/admin/Parts';
+import { Stats } from '@/components/admin/Stats';
+import { fmtEur } from '@/lib/credits';
 
 const WHERE: Record<string, string> = {
   check: `status='pending' AND reported_at IS NOT NULL`,
@@ -20,6 +22,18 @@ export default async function Payments({ searchParams }: { searchParams: { q?: s
   const [c] = await query<any>(
     `SELECT COALESCE(SUM(${WHERE.check}),0) \`check\`, COALESCE(SUM(${WHERE.wait}),0) wait,
             COALESCE(SUM(${WHERE.paid}),0) paid, COALESCE(SUM(${WHERE.cancelled}),0) cancelled FROM balticrp_payment_codes`);
+  const [m] = await query<any>(
+    `SELECT COALESCE(SUM(IF(status='paid', price_eur, 0)),0) eur,
+            COALESCE(SUM(IF(status='paid', credits + bonus, 0)),0) kr,
+            COALESCE(SUM(IF(status='paid' AND paid_at >= CURDATE(), price_eur, 0)),0) today_eur,
+            COALESCE(SUM(IF(status='paid' AND paid_at >= CURDATE(), credits + bonus, 0)),0) today_kr,
+            COALESCE(SUM(IF(status='paid' AND paid_at >= CURDATE() - INTERVAL 29 DAY, price_eur, 0)),0) month_eur,
+            COALESCE(SUM(IF(status='pending', price_eur, 0)),0) wait_eur,
+            COALESCE(SUM(IF(status='pending', credits + bonus, 0)),0) wait_kr,
+            COALESCE(SUM(IF(status='pending' AND reported_at IS NOT NULL, price_eur, 0)),0) check_eur,
+            COALESCE(SUM(IF(status='pending' AND reported_at IS NOT NULL, credits + bonus, 0)),0) check_kr
+       FROM balticrp_payment_codes`);
+  const num = (v: unknown) => Number(v) || 0;
   const tab = WHERE[searchParams.tab ?? ''] ? searchParams.tab! : Number(c.check) ? 'check' : 'wait';
   const rows = await query<any>(
     `SELECT * FROM balticrp_payment_codes
@@ -31,6 +45,12 @@ export default async function Payments({ searchParams }: { searchParams: { q?: s
     <>
       <AutoRefresh seconds={15} />
       <PageHead title="Apmokėjimai" sub="Pirma patikrink PayPal, tada spausk „Apmokėta“. Kreditai įskaitomi iškart." />
+      <Stats items={[
+        { label: 'Iš viso papildyta', value: num(m.kr), suffix: ' kr.', note: `${fmtEur(num(m.eur))} • 30 d.: ${fmtEur(num(m.month_eur))}`, icon: 'compensation', tone: 'green' },
+        { label: 'Šiandien papildyta', value: num(m.today_kr), suffix: ' kr.', note: fmtEur(num(m.today_eur)), icon: 'success', tone: 'blue' },
+        { label: 'Laukia patvirtinimo', value: num(m.check_kr), suffix: ' kr.', note: `${num(c.check)} mok. • ${fmtEur(num(m.check_eur))} • pranešė, kad apmokėjo`, icon: 'claim', tone: 'gold' },
+        { label: 'Visi neapmokėti kodai', value: num(m.wait_kr), suffix: ' kr.', note: `${num(c.wait)} kod. • ${fmtEur(num(m.wait_eur))}`, icon: 'ticket', tone: 'gold' },
+      ]} />
       <AdminSearch path="/panel/admin/payments" q={q} placeholder="Kodas (BRP-7K3M9Q), vardas ar Discord ID" />
       {!q && (
         <Tabs path="/panel/admin/payments" current={tab} items={[

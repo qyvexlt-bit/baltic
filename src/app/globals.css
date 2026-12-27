@@ -730,13 +730,6 @@ h4 span.emoji.ibox{width:26px;height:26px;border-radius:7px}
 @media(max-width:600px){.cart-row .qty-one{grid-column:1/3;grid-row:2;justify-self:start;min-width:0}}
 
 /* ===== mokėjimas: kortelė pervažiuoja ekraną ===== */
-.swipe{position:fixed;inset:0;z-index:200;overflow:hidden;pointer-events:all}
-.swipe-wipe{position:absolute;top:0;bottom:0;left:-30%;width:160%;background:linear-gradient(105deg,#0c1a12,#0a0f0c 55%,#132a1c);transform:translateX(-105%) skewX(-10deg)}
-.swipe-card{position:absolute;left:0;top:calc(50% - 85px);width:270px;height:170px;border-radius:18px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;color:#eafff1;
-  background:linear-gradient(135deg,#2a8a52,#14532d 55%,#0b2a18);border:1px solid rgba(255,255,255,.18);box-shadow:0 30px 70px rgba(0,0,0,.6);transform:translateX(-320px)}
-.swipe-card b{font-style:italic;font-weight:900;font-size:18px}
-.swipe-card i{width:38px;height:28px;border-radius:6px;background:linear-gradient(135deg,#f0d79a,#b8934a)}
-.swipe-card div{display:flex;justify-content:space-between;font-weight:700}
 
 .pay{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start}
 .pay-left{display:flex;flex-direction:column;gap:14px}
@@ -871,3 +864,113 @@ button.chip{color:var(--txt);font-family:inherit}
 .dur button span{font-size:12px;color:var(--mut)}
 .dur button.on{border-color:var(--g);background:rgba(34,197,94,.14)}
 .dur button:disabled{cursor:default;opacity:.6}
+
+/* ---- erdvės: Civilis / VIP / Admin ---- */
+.zones{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border:1px solid var(--line2);border-radius:12px}
+.zone{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:9px;font-size:12px;font-weight:700;color:var(--mut)}
+.zone:hover{color:var(--txt)}
+.zone-civ{--z:var(--g)}.zone-vip{--z:var(--gold)}.zone-admin{--z:var(--red)}
+.zone.on{color:var(--z);background:color-mix(in srgb,var(--z) 14%,transparent)}
+.pf.collapsed .zones{grid-auto-flow:row}
+.badge.staff-dev{color:#c084fc;border-color:#c084fc}.badge.staff-owner{color:var(--gold);border-color:var(--gold)}.badge.staff-admin{color:var(--g);border-color:var(--g)}
+
+/* ---- VIP ratas ---- */
+.wheel-wrap{width:min(400px,calc(100% - 24px));margin:14px 0}
+.wheel-disc{transition-timing-function:cubic-bezier(.12,.75,.08,1)}
+.wheel-disc b{font-size:11px;max-height:36%;color:#fff;text-shadow:0 1px 3px #000}
+.wheel-lights{position:absolute;inset:-12px;pointer-events:none}
+.wheel-lights i{position:absolute;inset:0}
+.wheel-lights i::before{content:'';position:absolute;top:0;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--tier);opacity:.45}
+.spinning .wheel-lights i{animation:blink .36s steps(1) infinite}
+@keyframes blink{50%{opacity:.15}}
+.spinning .wheel-pin{animation:tick .14s ease-in-out infinite alternate}
+@keyframes tick{to{transform:translateX(-50%) rotate(-12deg)}}
+.pips{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+.pips i{width:14px;height:14px;border-radius:50%;border:2px solid var(--tier)}
+.pips i.on{background:var(--tier);box-shadow:0 0 10px var(--tier)}
+.num{font-variant-numeric:tabular-nums}
+.win{--r:var(--g);position:relative;width:100%;display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px;border-radius:16px;border:2px solid var(--r);background:color-mix(in srgb,var(--r) 12%,#0c100e);animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+.win b{font-size:28px;text-align:center}
+.win-rare{--r:#3b82f6}.win-epic{--r:#c084fc}.win-legend{--r:var(--gold)}.win-none{--r:#4b5550}
+.win-legend{box-shadow:0 0 40px color-mix(in srgb,var(--gold) 50%,transparent)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:80}
+.confetti i{position:absolute;top:-16px;width:8px;height:14px;animation:fall 2.4s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+.odds em{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+.dev-reset{text-align:center;margin-bottom:10px}
+@media (prefers-reduced-motion:reduce){.confetti{display:none}}
+
+/* ---- krepšelio animacijos ---- */
+.add-btn:active{transform:scale(.94)}
+.fx-burst{position:fixed;z-index:130;width:0;height:0;pointer-events:none}
+.fx-burst i{position:absolute;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:var(--g);animation:spark .65s ease-out forwards}
+.fx-burst i:nth-child(3n){background:var(--gold)}.fx-burst i:nth-child(4n){background:#fff}
+@keyframes spark{to{transform:translate(var(--x),var(--y)) scale(.2);opacity:0}}
+.fx-burst b{position:absolute;left:-12px;top:-30px;font-size:20px;color:var(--g);text-shadow:0 2px 8px #000;animation:floatup .85s ease-out forwards}
+@keyframes floatup{to{transform:translateY(-44px);opacity:0}}
+.fx-bar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:125;width:min(420px,calc(100vw - 24px));display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;overflow:hidden;background:#102017;border:1px solid #3c7a56;box-shadow:0 18px 44px rgba(0,0,0,.6);animation:barin .4s cubic-bezier(.2,1.4,.4,1)}
+@keyframes barin{from{transform:translate(-50%,140%);opacity:0}}
+.fx-bar-t{flex:1;font-weight:700;font-size:14px}
+.fx-tick{width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--g);color:#04120a;font-weight:900;animation:pop .5s .1s cubic-bezier(.2,1.8,.4,1) both}
+.fx-bar i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--g);transform-origin:left;animation:drain 3.2s linear forwards}
+@keyframes drain{to{transform:scaleX(0)}}
+@media(max-width:900px){.fx-bar{bottom:calc(78px + env(safe-area-inset-bottom,0px))}}
+
+/* ---- apmokėjimo animacija ---- */
+.payfx{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:20px;text-align:center;background:rgba(4,10,7,.94);backdrop-filter:blur(8px);animation:fade .25s ease both}
+.payfx.out{opacity:0;transition:opacity .35s}
+@keyframes fade{from{opacity:0}}
+.payfx-card{width:min(300px,82vw);aspect-ratio:1.6;border-radius:18px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;color:#eafff1;overflow:hidden;position:relative;background:linear-gradient(135deg,#1c8a47,#0d3b22 60%,#07180f);box-shadow:0 26px 60px rgba(34,197,94,.3);animation:cardin .6s cubic-bezier(.2,1.2,.35,1) both}
+@keyframes cardin{from{transform:perspective(700px) rotateY(-80deg) translateY(60px);opacity:0}}
+.payfx-card::after{content:'';position:absolute;top:-40%;bottom:-40%;width:40px;left:-80px;transform:rotate(20deg);background:rgba(255,255,255,.22);animation:shine 1.2s .35s ease-in-out infinite}
+@keyframes shine{to{left:120%}}
+.payfx-card b{font-style:italic;font-weight:900;font-size:18px}
+.payfx-card i{width:40px;height:30px;border-radius:6px;background:linear-gradient(135deg,#f0d79a,#b8934a)}
+.payfx-card div{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.payfx-ring svg{width:66px;height:66px;fill:none;stroke:var(--g);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.payfx-ring circle{stroke-dasharray:40 105;transform-origin:center;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.payfx-ring path{stroke-dasharray:60;stroke-dashoffset:60;opacity:0}
+.payfx.is-ok circle,.payfx.is-bad circle{stroke-dasharray:145 0;animation:none}
+.payfx.is-ok .ok,.payfx.is-bad .bad{opacity:1;animation:draw .5s ease forwards}
+.payfx.is-bad svg{stroke:var(--red)}
+@keyframes draw{to{stroke-dashoffset:0}}
+.payfx.is-ok .payfx-ring,.payfx.is-bad .payfx-ring{animation:pop .45s cubic-bezier(.2,1.7,.4,1)}
+.payfx p{font-weight:800;font-size:18px;max-width:420px}
+
+/* mokėjimo puslapis */
+.pay-left{animation:rise .5s ease both}
+.pay .guide li{animation:rise .45s ease both}
+.pay .guide li:nth-child(2){animation-delay:.08s}.pay .guide li:nth-child(3){animation-delay:.16s}.pay .guide li:nth-child(4){animation-delay:.24s}
+.pay .guide li.now>i{animation:halo 1.5s ease-out infinite}
+@keyframes halo{from{box-shadow:0 0 0 0 rgba(34,197,94,.6)}to{box-shadow:0 0 0 12px rgba(34,197,94,0)}}
+.pay .progress i{transition:width .8s cubic-bezier(.3,.8,.2,1)}
+.paid-mark{align-self:center;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:34px;font-weight:900;background:var(--g);color:#04120a;animation:pop .6s cubic-bezier(.2,1.8,.4,1) both}
+@keyframes rise{from{transform:translateY(14px);opacity:0}}
+
+/* ---- admin: suvestinės ir užsakymai ---- */
+.stats-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stat-x{--t:var(--g);position:relative;display:flex;flex-direction:column;gap:4px;padding:16px;overflow:hidden;animation:rise .45s ease both;background:linear-gradient(160deg,color-mix(in srgb,var(--t) 14%,var(--card)),var(--card) 60%)}
+.stat-x:nth-child(2){animation-delay:.07s}.stat-x:nth-child(3){animation-delay:.14s}.stat-x:nth-child(4){animation-delay:.21s}
+.tone-gold{--t:var(--gold)}.tone-blue{--t:#3b82f6}
+.stat-ico{position:absolute;right:14px;top:14px;color:var(--t);opacity:.8}
+.stat-x small{padding-right:28px}
+.stat-x b{font-size:clamp(20px,2.4vw,28px);font-variant-numeric:tabular-nums;color:var(--t);overflow-wrap:anywhere}
+.stat-x em{font-style:normal;font-size:12px;color:var(--mut)}
+.orders{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px}
+.order{--t:var(--g);display:flex;flex-direction:column;gap:12px;padding:16px;min-width:0;border-top:3px solid var(--t);animation:rise .45s ease backwards;transition:transform .2s,box-shadow .2s}
+.order.wait{--t:var(--gold)}
+.order:nth-child(2){animation-delay:.05s}.order:nth-child(3){animation-delay:.1s}.order:nth-child(4){animation-delay:.15s}.order:nth-child(n+5){animation-delay:.2s}
+@media(hover:hover){.order:hover{transform:translateY(-3px);box-shadow:0 16px 34px rgba(0,0,0,.45)}}
+.order header,.order-who,.order footer{display:flex;align-items:center;gap:12px;min-width:0}
+.order header>div,.order-who>div{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.35;overflow-wrap:anywhere}
+.order-ico{width:44px;height:44px;flex:none;border-radius:12px;display:grid;place-items:center;color:var(--t);background:color-mix(in srgb,var(--t) 16%,#0c100e)}
+.order-info{font-size:13px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.04);overflow-wrap:anywhere}
+.order footer{margin-top:auto;justify-content:space-between;border-top:1px solid var(--line2);padding-top:12px}
+.order footer>div{display:flex;flex-direction:column}
+.order footer b{font-size:18px;font-variant-numeric:tabular-nums}
+.queue .qrow{animation:rise .4s ease both}
+.pf-content>*{animation:rise .35s ease backwards}
+@media(max-width:1100px){.stats-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.stats-row{gap:8px}.stat-x{padding:12px}.order footer .btn{min-height:42px;padding-inline:22px}}

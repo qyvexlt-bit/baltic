@@ -21,3 +21,34 @@ export async function seedVip(p: Pool) {
     ['10 kr.', 'credits', 10, 3, 5], ['Full tune', 'tune', 1, 1, 6], ['Vardiniai numeriai', 'plate', 1, 1, 7],
   ]]);
 }
+
+/** Vienkartinis atnaujinimas: Legendai 2 sukimai ir geresni prizai. */
+export async function upgradeVip(p: Pool) {
+  const conn = await p.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [lock] = await conn.query(`INSERT IGNORE INTO balticrp_settings (k, v) VALUES ('wheel_v3', '1')`);
+    if ((lock as { affectedRows: number }).affectedRows === 1) {
+      await conn.query(`UPDATE balticrp_vip_tiers SET spins = 2 WHERE tier = 'legendary'`);
+      // seni prizai tik išjungiami, admin gali juos vėl įjungti
+      await conn.query(`UPDATE balticrp_wheel_prizes SET enabled = 0`);
+      // [pavadinimas, tipas, kiekis, svoris, kam]
+      const prizes: [string, string, number, number, string][] = [
+        ['Nieko', 'nothing', 0, 360, 'all'], ['1 kr.', 'credits', 1, 350, 'all'], ['2 kr.', 'credits', 2, 170, 'all'],
+        ['5 kr.', 'credits', 5, 60, 'all'], ['10 kr.', 'credits', 10, 30, 'all'], ['Full tune', 'tune', 1, 20, 'all'],
+        ['Vardiniai numeriai', 'plate', 1, 10, 'all'],
+        ['25 kr.', 'credits', 25, 10, 'legendary'], ['50 kr.', 'credits', 50, 4, 'legendary'],
+        ['100 kr. JACKPOT', 'credits', 100, 1, 'legendary'], ['Full tune ×3', 'tune', 3, 3, 'legendary'],
+        ['Išskirtinis automobilis', 'manual', 1, 2, 'legendary'],
+      ];
+      await conn.query(`INSERT INTO balticrp_wheel_prizes (label, kind, amount, weight, tier, sort) VALUES ?`,
+        [prizes.map((x, i) => [...x, i + 1])]);
+    }
+    await conn.commit();
+  } catch (e) {
+    await conn.rollback().catch(() => {});
+    throw e;
+  } finally {
+    conn.release();
+  }
+}

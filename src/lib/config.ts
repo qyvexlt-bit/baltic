@@ -5,8 +5,14 @@ function ident(name: string): string {
 
 const env = (k: string, d = '') => (process.env[k] ?? d).trim();
 
-/** Savininkai: visada pilnos admin teisės, jų nuimti negalima. */
-export const OWNER_IDS = ['584579209880403978'];
+/** Rangai: dev > savininkas > admin > žaidėjas. Dev ir savininkas visada admin, jų nuimti negalima. */
+export const DEV_IDS = ['584579209880403978'];
+export const OWNER_IDS = ['1550904794624036904'];
+export type Staff = 'dev' | 'owner' | 'admin' | 'user';
+export const STAFF_RANK: Record<Staff, number> = { dev: 3, owner: 2, admin: 1, user: 0 };
+export const STAFF_NAME: Record<Staff, string> = { dev: 'Dev', owner: 'Savininkas', admin: 'Admin', user: 'Žaidėjas' };
+export const staffOf = (id: string, role: string): Staff =>
+  DEV_IDS.includes(id) ? 'dev' : OWNER_IDS.includes(id) ? 'owner' : role === 'admin' ? 'admin' : 'user';
 
 export const cfg = {
   siteUrl: env('SITE_URL', 'http://localhost:3000').replace(/\/+$/, ''),
@@ -17,7 +23,7 @@ export const cfg = {
   sessionSecret: env('SESSION_SECRET'),
   clientId: env('DISCORD_CLIENT_ID'),
   clientSecret: env('DISCORD_CLIENT_SECRET'),
-  adminIds: [...OWNER_IDS, ...env('ADMIN_DISCORD_IDS').split(',').map((s) => s.trim()).filter(Boolean)],
+  adminIds: [...DEV_IDS, ...OWNER_IDS, ...env('ADMIN_DISCORD_IDS').split(',').map((s) => s.trim()).filter(Boolean)],
   explorer: env('DB_EXPLORER', 'true') !== 'false',
   fivemServer: env('FIVEM_SERVER'),            // pvz. 123.45.67.89:30120 (neprivaloma, rodo žaidėjų skaičių)
   fivemConnect: (env('FIVEM_CONNECT') || 'cfx.re/join/gaq4o9z').replace(/^https?:\/\//, '').replace(/\/+$/, ''), // F8 „connect“ ir mygtukas

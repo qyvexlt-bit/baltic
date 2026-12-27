@@ -58,6 +58,7 @@ export function PayFlow({ order, invite }: { order: PayOrder; invite: string }) 
         {status === 'pending' && <span className="badge warn">{reported ? 'Tikrinama administracijos' : 'Laukia apmokėjimo'}</span>}
         {paid && <span className="badge ok">Apmokėta, kreditai įskaityti</span>}
         {status === 'cancelled' && <span className="badge bad">Kodas atmestas</span>}
+        {paid && <span className="paid-mark" aria-hidden>✓</span>}
         <Link className="cart-more" href="/panel/topup">← Grįžti prie paketų</Link>
       </div>
 

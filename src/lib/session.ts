@@ -2,7 +2,7 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SignJWT, jwtVerify } from 'jose';
-import { cfg, OWNER_IDS } from './config';
+import { cfg, staffOf, type Staff } from './config';
 import { pool, query, ensureSchema } from './db';
 import type { DiscordUser } from './discord';
 
@@ -15,6 +15,7 @@ export interface SessionUser {
   globalName: string | null;
   avatar: string | null;
   role: 'admin' | 'user';
+  staff: Staff;
 }
 
 const key = () => {
@@ -73,7 +74,7 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
     );
     const r = rows[0];
     if (!r) return null;
-    return { discordId: r.discord_id, username: r.username, globalName: r.global_name, avatar: r.avatar, role: OWNER_IDS.includes(r.discord_id) ? 'admin' : r.role };
+    return { discordId: r.discord_id, username: r.username, globalName: r.global_name, avatar: r.avatar, role: staffOf(r.discord_id, r.role) === 'user' ? 'user' : 'admin', staff: staffOf(r.discord_id, r.role) };
   } catch {
     return null;
   }
