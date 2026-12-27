@@ -12,6 +12,7 @@ export const cfg = {
   siteUrl: env('SITE_URL', 'http://localhost:3000').replace(/\/+$/, ''),
   serverName: env('SERVER_NAME', 'Baltic Roleplay'),
   invite: env('DISCORD_INVITE', 'https://discord.gg/balticrp'),
+  guildId: env('DISCORD_GUILD_ID', '1575104054378635314'),
   currency: env('CURRENCY', '€'),
   sessionSecret: env('SESSION_SECRET'),
   clientId: env('DISCORD_CLIENT_ID'),

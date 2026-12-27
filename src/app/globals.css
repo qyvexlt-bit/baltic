@@ -761,3 +761,10 @@ h4 span.emoji.ibox{width:26px;height:26px;border-radius:7px}
 .guide h3{margin:6px 0 4px}.guide p{color:var(--mut);font-size:14px}
 .guide .btn{margin-top:10px}
 @media(max-width:900px){.pay{grid-template-columns:1fr}.paycard{max-width:360px}}
+.progress{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.progress span{flex:1;height:8px;border-radius:99px;background:#1a241d;overflow:hidden}
+.progress i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#16a34a,#5fd08a);transition:width .9s cubic-bezier(.45,.05,.25,1)}
+.progress b{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.guide li:not(:last-child)::after{content:'';position:absolute;left:17px;top:40px;width:2px;height:0;background:#5f9e76;transition:height .7s ease}
+.guide li.done:not(:last-child)::after{height:calc(100% - 44px)}
+.guide li.done:not(:last-child)::before{background:var(--line)}

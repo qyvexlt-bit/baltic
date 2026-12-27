@@ -12,7 +12,7 @@ export function PaymentTable({ rows }: { rows: any[] }) {
       <tbody>{rows.map((r) => (
         <tr key={r.code}><td><code>{r.code}</code></td><td>{r.char_name}<br /><small className="muted">{r.discord_id}</small></td>
           <td>{r.credits}{r.bonus > 0 ? ` +${r.bonus}` : ''}</td><td>{fmtEur(Number(r.price_eur))}</td><td>{fmtDate(r.created_at)}</td>
-          <td><span className={`badge ${ST[r.status][1]}`}>{ST[r.status][0]}</span>{r.handled_by && <><br /><small className="muted">{r.handled_by}</small></>}</td>
+          <td><span className={`badge ${ST[r.status][1]}`}>{ST[r.status][0]}</span>{r.status === 'pending' && r.reported_at && <><br /><span className="badge ok">Pranešė: apmokėjo</span></>}{r.handled_by && <><br /><small className="muted">{r.handled_by}</small></>}</td>
           <td>{r.status === 'pending' && (
             <div className="acts">
               <form action={approvePayment}><input type="hidden" name="code" value={r.code} /><button className="btn btn-primary btn-sm">Apmokėta</button></form>

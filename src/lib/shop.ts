@@ -232,6 +232,16 @@ export async function createCustomPaymentCode(discordId: string, identifier: str
   return insertPaymentCode(discordId, identifier, charName, credits, 0, creditsToEur(credits));
 }
 
+/** Žaidėjas paspaudė „Apmokėjau“. Kreditų tai neįskaito: mokėjimą vis tiek tikrina administracija. */
+export async function reportPaid(discordId: string, code: string): Promise<Result> {
+  await ensureSchema();
+  await query(
+    `UPDATE balticrp_payment_codes SET reported_at = NOW()
+      WHERE code = ? AND discord_id = ? AND status = 'pending' AND channel_id IS NOT NULL AND reported_at IS NULL`, [code, discordId]);
+  const [r] = await query<any>(`SELECT reported_at FROM balticrp_payment_codes WHERE code = ? AND discord_id = ?`, [code, discordId]);
+  return r?.reported_at ? { ok: true, message: 'Pranešta administracijai.' } : { ok: false, message: 'Pirma atidaryk ticketą Discord.' };
+}
+
 /** Admin: pažymi kodą apmokėtu ir įskaito kreditus. */
 export async function markPaid(code: string, adminId: string): Promise<Result> {
   const conn = await pool().getConnection();

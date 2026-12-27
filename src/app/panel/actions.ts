@@ -2,7 +2,7 @@
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { CHAR_COOKIE, getPanel } from '@/lib/panel';
-import { checkout, createCustomPaymentCode, createPaymentCode, fullTune } from '@/lib/shop';
+import { checkout, createCustomPaymentCode, createPaymentCode, fullTune, reportPaid } from '@/lib/shop';
 
 export async function setCharacter(formData: FormData) {
   const p = await getPanel();
@@ -42,5 +42,12 @@ export async function doFullTune(plate: string) {
   if (!p.active) return { ok: false as const, message: 'Nėra aktyvaus personažo.' };
   const r = await fullTune(p.user.discordId, p.active.identifier, `${p.active.firstname} ${p.active.lastname}`, String(plate));
   revalidatePath('/panel', 'layout');
+  return r;
+}
+
+export async function doReportPaid(code: string) {
+  const p = await getPanel();
+  const r = await reportPaid(p.user.discordId, String(code));
+  revalidatePath('/panel/topup/pay');
   return r;
 }

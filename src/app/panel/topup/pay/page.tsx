@@ -14,9 +14,10 @@ export default async function PayPage({ searchParams }: { searchParams: { p?: st
   if (searchParams.code) {
     // tik savo kodas
     const [c] = await query<any>(
-      `SELECT code, credits, bonus, price_eur, status FROM balticrp_payment_codes WHERE code = ? AND discord_id = ?`,
+      `SELECT code, credits, bonus, price_eur, status, channel_id, reported_at FROM balticrp_payment_codes WHERE code = ? AND discord_id = ?`,
       [String(searchParams.code), p.user.discordId]);
-    if (c) order = { code: c.code, status: c.status, credits: Number(c.credits) + Number(c.bonus), price: fmtEur(Number(c.price_eur)) };
+    if (c) order = { code: c.code, status: c.status, credits: Number(c.credits) + Number(c.bonus), price: fmtEur(Number(c.price_eur)),
+      ticketUrl: c.channel_id ? `https://discord.com/channels/${cfg.guildId}/${c.channel_id}` : undefined, reported: !!c.reported_at };
   } else if (searchParams.p) {
     const x = (await listPackages()).find((k) => k.id === Number(searchParams.p));
     if (x) order = { packageId: x.id, credits: x.credits + x.bonus, price: fmtEur(x.price) };

@@ -2,13 +2,14 @@
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { doCreateCode, doCreateCustomCode } from '@/app/panel/actions';
+import { doCreateCode, doCreateCustomCode, doReportPaid } from '@/app/panel/actions';
 import { CreditArt } from './Art';
 import { AutoRefresh } from './AutoRefresh';
 
 export interface PayOrder {
   credits: number; price: string; packageId?: number;
   code?: string; status?: 'pending' | 'paid' | 'cancelled';
+  ticketUrl?: string; reported?: boolean;
 }
 
 /** Mokėjimo kortelė ir žingsnių gidas. Kodas sukuriamas tik paspaudus mygtuką. */
@@ -17,7 +18,7 @@ export function PayFlow({ order, invite }: { order: PayOrder; invite: string }) 
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
-  const { code, status } = order;
+  const { code, status, ticketUrl, reported } = order;
   const paid = status === 'paid';
 
   const create = () =>
@@ -29,14 +30,22 @@ export function PayFlow({ order, invite }: { order: PayOrder; invite: string }) 
   const copy = async () => {
     try { await navigator.clipboard.writeText(code!); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
   };
-  const state = (n: number) => (paid || (n === 1 && code) ? 'done' : (n === 1 && !code) || (n === 2 && status === 'pending') ? 'now' : '');
+  const report = () =>
+    start(async () => {
+      const r = await doReportPaid(code!);
+      setError(r.ok ? '' : r.message);
+      router.refresh();
+    });
+  // kiek žingsnių jau atlikta: kodas → ticketas → „Apmokėjau“ → įskaityta
+  const stage = paid ? 4 : reported ? 3 : ticketUrl ? 2 : code ? 1 : 0;
+  const state = (n: number) => (n <= stage ? 'done' : n === stage + 1 ? 'now' : '');
   const step = (n: number, title: string, children: React.ReactNode) => (
     <li className={state(n)}><i>{state(n) === 'done' ? '✓' : n}</i><div><h3>{title}</h3>{children}</div></li>
   );
 
   return (
     <div className="pay">
-      {status === 'pending' && <AutoRefresh seconds={10} />}
+      {status === 'pending' && <AutoRefresh seconds={5} />}
       <div className="pay-left">
         <div className="paycard">
           <div className="paycard-top"><span>BALTICRP</span><CreditArt size={30} /></div>
@@ -46,7 +55,7 @@ export function PayFlow({ order, invite }: { order: PayOrder; invite: string }) 
             <div><small>Suma</small><b>{order.price}</b></div>
           </div>
         </div>
-        {status === 'pending' && <span className="badge warn">Laukia apmokėjimo</span>}
+        {status === 'pending' && <span className="badge warn">{reported ? 'Tikrinama administracijos' : 'Laukia apmokėjimo'}</span>}
         {paid && <span className="badge ok">Apmokėta, kreditai įskaityti</span>}
         {status === 'cancelled' && <span className="badge bad">Kodas atmestas</span>}
         <Link className="cart-more" href="/panel/topup">← Grįžti prie paketų</Link>
@@ -56,6 +65,10 @@ export function PayFlow({ order, invite }: { order: PayOrder; invite: string }) 
         {status === 'cancelled' ? (
           <><h3>Šis kodas atmestas</h3><p className="muted">Grįžk prie paketų ir pasirink iš naujo.</p></>
         ) : (
+          <>
+          <div className="progress" role="progressbar" aria-label="Mokėjimo eiga" aria-valuemin={0} aria-valuemax={4} aria-valuenow={stage}>
+            <span><i style={{ width: `${stage * 25}%` }} /></span><b>{stage}/4</b>
+          </div>
           <ol className="guide">
             {step(1, 'Gauk mokėjimo kodą', code ? (
               <><p>Tavo kodas paruoštas. Nusikopijuok jį.</p><button type="button" className="btn btn-ghost btn-sm" onClick={copy}>{copied ? 'Nukopijuota ✓' : 'Kopijuoti kodą'}</button></>
@@ -68,13 +81,24 @@ export function PayFlow({ order, invite }: { order: PayOrder; invite: string }) 
             ))}
             {step(2, 'Atidaryk Paramos centrą', (
               <>
-                <p>Discord serveryje spausk „Apmokėjimas“ ir įvesk kodą.</p>
-                <a className={`btn btn-sm ${status === 'pending' ? 'btn-primary' : 'btn-ghost'}`} href={invite} target="_blank" rel="noreferrer">Atidaryti Discord</a>
+                <p>{ticketUrl ? 'Ticketas atidarytas.' : 'Discord serveryje spausk „Apmokėjimas“ ir įvesk kodą. Ticketas atsidarys pats.'}</p>
+                <a className={`btn btn-sm ${stage === 1 ? 'btn-primary' : 'btn-ghost'}`} href={ticketUrl ?? invite} target="_blank" rel="noreferrer">{ticketUrl ? 'Eiti į ticketą' : 'Atidaryti Discord'}</a>
               </>
             ))}
-            {step(3, 'Apmokėk per PayPal', <p>Pasirink PayPal – botas parodys sumą, el. paštą ir mokėjimo paskirtį.</p>)}
+            {step(3, 'Apmokėk per PayPal', (
+              <>
+                <p>Mokėk per PayPal „Goods and Services“. Sumą, el. paštą ir paskirtį rasi tickete.</p>
+                {!paid && (
+                  <button type="button" className={`btn btn-sm ${stage === 2 ? 'btn-primary' : 'btn-ghost'}`} disabled={pending || stage !== 2} onClick={report}>
+                    {reported ? 'Pranešta ✓' : pending && stage === 2 ? 'Siunčiama…' : 'Apmokėjau'}
+                  </button>
+                )}
+                {stage === 2 && error && <div className="alert sm bad" role="alert">{error}</div>}
+              </>
+            ))}
             {step(4, 'Gauk kreditus', <p>{paid ? 'Viskas baigta, gali apsipirkti.' : 'Administracija patvirtins mokėjimą ir kreditai bus įskaityti. Būsena čia atsinaujina pati.'}</p>)}
           </ol>
+          </>
         )}
         {paid && <Link className="btn btn-primary" href="/panel/shop">Į parduotuvę</Link>}
       </div>

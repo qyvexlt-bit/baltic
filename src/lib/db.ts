@@ -145,6 +145,15 @@ export function ensureSchema(): Promise<void> {
       if (!pcols.has('images')) await p.query(`ALTER TABLE balticrp_shop_products ADD COLUMN images TEXT DEFAULT NULL`);
       if (!pcols.has('video_url')) await p.query(`ALTER TABLE balticrp_shop_products ADD COLUMN video_url VARCHAR(500) DEFAULT NULL`);
       if (String(pcols.get('description')).startsWith('varchar')) await p.query(`ALTER TABLE balticrp_shop_products MODIFY description TEXT DEFAULT NULL`);
+      // mokėjimo eiga: ticketas Discord'e ir žaidėjo „Apmokėjau“ (tuos pačius stulpelius naudoja botas)
+      const [pay] = await p.query(`SHOW COLUMNS FROM balticrp_payment_codes`);
+      const payCols = new Set((pay as { Field: string }[]).map((c) => c.Field));
+      for (const [name, type] of [['channel_id', 'VARCHAR(32)'], ['reported_at', 'DATETIME']]) {
+        if (payCols.has(name)) continue;
+        // botas gali būti pridėjęs stulpelį tuo pačiu metu
+        await p.query(`ALTER TABLE balticrp_payment_codes ADD COLUMN ${name} ${type} DEFAULT NULL`)
+          .catch((e: any) => { if (e?.code !== 'ER_DUP_FIELDNAME') throw e; });
+      }
       // senesnėse versijose trūkstami stulpeliai
       const [cols] = await p.query(
         `SELECT COLUMN_NAME AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,
