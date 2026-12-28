@@ -1,4 +1,5 @@
 'use server';
+import { slugify } from '@/lib/slug';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { query } from '@/lib/db';
@@ -77,8 +78,14 @@ export async function saveForm(fd: FormData) {
   if (banner.startsWith('data:')) banner = (await uploadImage(banner)) || BANNER;
   const vals = [title, text(fd, 'description', 300), JSON.stringify(questions), banner || BANNER, fd.get('is_open') ? 1 : 0,
     Math.max(0, Math.min(365, Math.floor(Number(fd.get('cooldown_days')) || 0)))];
-  if (id) await query(`UPDATE balticrp_forms SET title=?,description=?,questions=?,banner=?,is_open=?,cooldown_days=? WHERE id=?`, [...vals, id]);
-  else await query(`INSERT INTO balticrp_forms (title,description,questions,banner,is_open,cooldown_days,slug) VALUES (?,?,?,?,?,?,?)`, [...vals, `a-${Date.now().toString(36)}`]);
+  const typed = text(fd, 'slug', 80).replace(/^.*\//, '');
+  const base = slugify(typed || title).slice(0, 28);
+  const reserved = [] as string[];
+  const taken = new Set((await query<{ slug: string }>(`SELECT slug FROM balticrp_forms WHERE id <> ?`, [id || 0])).map((r) => r.slug.toLowerCase()));
+  let slug = base;
+  for (let n = 2; taken.has(slug) || reserved.includes(slug); n++) slug = `${base}-${n}`;
+  if (id) await query(`UPDATE balticrp_forms SET title=?,description=?,questions=?,banner=?,is_open=?,cooldown_days=?,slug=? WHERE id=?`, [...vals, slug, id]);
+  else await query(`INSERT INTO balticrp_forms (title,description,questions,banner,is_open,cooldown_days,slug) VALUES (?,?,?,?,?,?,?)`, [...vals, slug]);
   redirect(`${ADMIN}/formos?m=saved`);
 }
 

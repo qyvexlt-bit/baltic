@@ -27,10 +27,13 @@ export default async function Page({ searchParams }: { searchParams: { m?: strin
           <details key={`${f.id}-${forms.length}`} className="card an-item">
             <summary>
               <b>{f.id ? f.title : 'Nauja anketa'}</b>
+              {!!f.id && <span className="muted small">/anketos/{f.slug}</span>}
               {!!f.id && <span className={`badge ${f.is_open ? 'ok' : 'bad'}`}>{f.is_open ? 'Atidaryta' : 'Uždaryta'}</span>}
             </summary>
             <form action={saveForm} className="an-form">
               <input type="hidden" name="id" value={f.id} />
+              <label className="fld"><span>Adresas: balticrp.lt/panel/anketos/…</span><input className="input" name="slug" defaultValue={f.slug} maxLength={28} placeholder="pvz. gauja" /></label>
+              {!!f.id && <p className="muted small"><a href={`/panel/anketos/${f.slug}`} target="_blank">/panel/anketos/{f.slug}</a></p>}
               <label className="fld"><span>Pavadinimas</span><input className="input" name="title" defaultValue={f.title} maxLength={80} required /></label>
               <label className="fld"><span>Aprašymas</span><input className="input" name="description" defaultValue={f.description} maxLength={300} /></label>
               <Questions initial={parseQuestions(f.questions)} />
