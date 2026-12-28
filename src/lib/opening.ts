@@ -17,12 +17,10 @@ export async function getOpening(): Promise<number | null> {
 export async function getGiveaway(discordId?: string) {
   try {
     const total = await query<{ c: string }>(`SELECT COUNT(*) c FROM balticrp_giveaway`);
-    let mine: { invites: number; joined: boolean } | null = null;
+    let mine: { joined: boolean } | null = null;
     if (discordId) {
-      const i = await query<{ c: string }>(
-        `SELECT COUNT(*) c FROM balticrp_invites WHERE inviter_id = ? AND gone = 0 AND member_id <> ?`, [discordId, discordId]);
       const j = await query(`SELECT 1 FROM balticrp_giveaway WHERE discord_id = ?`, [discordId]);
-      mine = { invites: Number(i[0].c), joined: j.length > 0 };
+      mine = { joined: j.length > 0 };
     }
     return { total: Number(total[0].c), mine };
   } catch {
